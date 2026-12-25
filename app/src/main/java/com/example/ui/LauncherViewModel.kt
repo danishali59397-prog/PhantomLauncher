@@ -421,40 +421,64 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }.getOrNull()
 
             withContext(Dispatchers.Main) {
-                val shown = FloatingBubbleOverlayManager.showBubble(
+                val shown = FloatingBubbleOverlayManager.addOrFocusBubble(
                     context = app,
                     packageName = appEntry.packageName,
                     label = appEntry.displayLabel,
                     iconBitmap = iconBitmap,
                     accentArgb = accentArgb,
                     onTapLaunch = { targetPkg ->
-                        val ok = FloatingBubbleOverlayManager.launchAppPreferFreeform(app, targetPkg)
-                        if (ok) {
-                            viewModelScope.launch(Dispatchers.IO) {
-                                prefsRepo.recordAppLaunch(targetPkg)
-                            }
-                        } else {
-                            postStatus("Unable to launch app")
-                        }
+                        launchBubbleTarget(targetPkg)
                     },
+                    onAddRequested = {
+                        val openDrawerIntent = Intent(app, com.example.MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            putExtra(FloatingBubbleOverlayManager.EXTRA_OPEN_DRAWER, true)
+                        }
+                        runCatching { app.startActivity(openDrawerIntent) }
+                    },
+                    onStatus = { msg -> postStatus(msg) },
                 )
                 if (!shown) {
                     postStatus("Allow 'Display over other apps' to use bubbles")
                     return@withContext
                 }
-                if (FloatingBubbleOverlayManager.isFreeformSupported(app)) {
-                    val launched = FloatingBubbleOverlayManager.launchAppPreferFreeform(app, appEntry.packageName)
-                    if (launched) {
+                val result = FloatingBubbleOverlayManager.launchInFreeformWindow(app, appEntry.packageName)
+                when (result) {
+                    FloatingBubbleOverlayManager.FreeformLaunchResult.FreeformAttempted -> {
                         viewModelScope.launch(Dispatchers.IO) {
                             prefsRepo.recordAppLaunch(appEntry.packageName)
                         }
-                        postStatus("Opened ${appEntry.displayLabel} as a floating bubble")
-                    } else {
-                        postStatus("${appEntry.displayLabel} bubble ready — drag to X to close")
+                        if (!FloatingBubbleOverlayManager.isFreeformAdvertised(app)) {
+                            postStatus("If full screen, turn on 'Enable freeform windows' in Developer Options")
+                        }
                     }
-                } else {
-                    postStatus("${appEntry.displayLabel} bubble ready — tap to open, drag to X to close")
+                    FloatingBubbleOverlayManager.FreeformLaunchResult.StandardFallback -> {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            prefsRepo.recordAppLaunch(appEntry.packageName)
+                        }
+                        postStatus("Opened ${appEntry.displayLabel} (OS blocked freeform popup)")
+                    }
+                    FloatingBubbleOverlayManager.FreeformLaunchResult.Failed -> {
+                        postStatus("Unable to launch ${appEntry.displayLabel}")
+                    }
                 }
+            }
+        }
+    }
+
+    private fun launchBubbleTarget(targetPkg: String) {
+        val result = FloatingBubbleOverlayManager.launchInFreeformWindow(app, targetPkg)
+        when (result) {
+            FloatingBubbleOverlayManager.FreeformLaunchResult.FreeformAttempted,
+            FloatingBubbleOverlayManager.FreeformLaunchResult.StandardFallback,
+            -> {
+                viewModelScope.launch(Dispatchers.IO) {
+                    prefsRepo.recordAppLaunch(targetPkg)
+                }
+            }
+            FloatingBubbleOverlayManager.FreeformLaunchResult.Failed -> {
+                postStatus("Unable to launch app")
             }
         }
     }

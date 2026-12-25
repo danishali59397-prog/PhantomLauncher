@@ -46,6 +46,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.OverlayScreen
 import com.example.service.EdgePanelManager
+import com.example.service.FloatingBubbleOverlayManager
 import com.example.service.PermissionHelper
 import com.example.ui.LauncherViewModel
 import com.example.ui.components.AppContextBottomSheet
@@ -69,6 +70,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         if (intent?.getBooleanExtra(EdgePanelManager.EXTRA_ACTIVATE_BLACKOUT, false) == true) {
             viewModel.activateBlackoutCurtain()
+        } else if (intent?.getBooleanExtra(FloatingBubbleOverlayManager.EXTRA_OPEN_DRAWER, false) == true) {
+            viewModel.navigateTo(OverlayScreen.DRAWER)
+            viewModel.postInfoMessage("Long-press any app → Open as Bubble")
         }
 
         setContent {
@@ -541,6 +545,9 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EdgePanelManager.EXTRA_ACTIVATE_BLACKOUT, false)) {
             viewModel.activateBlackoutCurtain()
+        } else if (intent.getBooleanExtra(FloatingBubbleOverlayManager.EXTRA_OPEN_DRAWER, false)) {
+            viewModel.navigateTo(OverlayScreen.DRAWER)
+            viewModel.postInfoMessage("Long-press any app → Open as Bubble")
         } else if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.navigateHome()
         }
