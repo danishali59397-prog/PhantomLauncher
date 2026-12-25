@@ -37,6 +37,8 @@ import com.example.data.UpdateUiState
 import com.example.data.VaultAuthMode
 import com.example.data.VaultNote
 import com.example.service.FlashlightHelper
+import com.example.service.FreeformLaunchResult
+import com.example.service.FreeformLauncher
 import com.example.service.IntruderCameraCapture
 import com.example.service.PermissionHelper
 import com.example.service.PhantomAccessibilityService
@@ -368,6 +370,36 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 postStatus(err.message ?: "Unable to share this app")
             }
         }
+    }
+
+    fun openAppInFreeformWindow(appEntry: AppEntry) {
+        _uiState.update { it.copy(selectedApp = null) }
+        if (appEntry.packageName == app.packageName) {
+            navigateTo(OverlayScreen.CONTROL_CENTER)
+            return
+        }
+        when (val result = FreeformLauncher.launchInFreeformWindow(getApplication(), appEntry.packageName)) {
+            FreeformLaunchResult.Launched -> {
+                viewModelScope.launch(Dispatchers.IO) {
+                    prefsRepo.recordAppLaunch(appEntry.packageName)
+                }
+            }
+            FreeformLaunchResult.DeveloperOptionsRequired -> {
+                _uiState.update { it.copy(freeformSetupAppLabel = appEntry.displayLabel) }
+            }
+            is FreeformLaunchResult.Failed -> {
+                postStatus(result.reason)
+            }
+        }
+    }
+
+    fun dismissFreeformSetupDialog() {
+        _uiState.update { it.copy(freeformSetupAppLabel = null) }
+    }
+
+    fun openDeveloperOptionsSettings() {
+        _uiState.update { it.copy(freeformSetupAppLabel = null) }
+        FreeformLauncher.openDeveloperOptions(getApplication())
     }
 
     // --- v2.0 Blackout Curtain & Invisible Home Gestures ---

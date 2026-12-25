@@ -17,14 +17,21 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,19 +142,38 @@ class MainActivity : FragmentActivity() {
                                 when {
                                     enteringDrawer -> (
                                         slideInVertically(
-                                            animationSpec = tween(165, easing = FastOutSlowInEasing),
-                                            initialOffsetY = { it / 7 },
-                                        ) + fadeIn(animationSpec = tween(140))
-                                        ) togetherWith fadeOut(animationSpec = tween(90))
-                                    leavingDrawer -> fadeIn(animationSpec = tween(120)) togetherWith (
-                                        slideOutVertically(
-                                            animationSpec = tween(150, easing = FastOutSlowInEasing),
-                                            targetOffsetY = { it / 7 },
+                                            animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                            initialOffsetY = { it / 8 },
+                                        ) + scaleIn(
+                                            initialScale = 0.96f,
+                                            animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                        ) + fadeIn(animationSpec = tween(160))
+                                        ) togetherWith (
+                                        scaleOut(
+                                            targetScale = 0.96f,
+                                            animationSpec = tween(160, easing = FastOutSlowInEasing),
                                         ) + fadeOut(animationSpec = tween(110))
                                         )
-                                    else -> fadeIn(
-                                        animationSpec = tween(145, easing = FastOutSlowInEasing),
-                                    ) togetherWith fadeOut(animationSpec = tween(100))
+                                    leavingDrawer -> (
+                                        scaleIn(
+                                            initialScale = 0.96f,
+                                            animationSpec = tween(190, easing = FastOutSlowInEasing),
+                                        ) + fadeIn(animationSpec = tween(150))
+                                        ) togetherWith (
+                                        slideOutVertically(
+                                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                            targetOffsetY = { it / 8 },
+                                        ) + scaleOut(
+                                            targetScale = 0.96f,
+                                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                        ) + fadeOut(animationSpec = tween(120))
+                                        )
+                                    else -> (
+                                        scaleIn(
+                                            initialScale = 0.98f,
+                                            animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                        ) + fadeIn(animationSpec = tween(155, easing = FastOutSlowInEasing))
+                                        ) togetherWith fadeOut(animationSpec = tween(105))
                                 }
                             },
                             label = "phantom_screen_transition",
@@ -214,6 +240,7 @@ class MainActivity : FragmentActivity() {
                                         iconCacheSizeKb = state.iconCacheSizeKb,
                                         updateState = state.updateState,
                                         allApps = state.allInstalledApps,
+                                        iconCache = viewModel.iconCache,
                                         onClose = viewModel::navigateHome,
                                         onToggleGuestShield = viewModel::onGuestShieldToggleClicked,
                                         onActivateBlackoutCurtain = viewModel::activateBlackoutCurtain,
@@ -319,6 +346,7 @@ class MainActivity : FragmentActivity() {
                                             )
                                         },
                                         onResetDisguise = viewModel::resetAppDisguise,
+                                        onOpenDeveloperOptions = viewModel::openDeveloperOptionsSettings,
                                     )
                                 }
 
@@ -461,8 +489,49 @@ class MainActivity : FragmentActivity() {
                                 onToggleFavorite = viewModel::toggleHomeFavorite,
                                 onMoveFavorite = viewModel::moveFavorite,
                                 onMoveToPage = viewModel::moveFavoriteToPage,
+                                onOpenInWindow = viewModel::openAppInFreeformWindow,
                                 onOpenAppInfo = viewModel::openAppInfo,
                                 onShareApk = viewModel::shareAppApk,
+                            )
+                        }
+
+                        // One-tap native Android Freeform / Developer Options guidance dialog
+                        state.freeformSetupAppLabel?.let { appLabel ->
+                            val palette = com.example.ui.theme.LocalPhantomPalette.current
+                            AlertDialog(
+                                onDismissRequest = viewModel::dismissFreeformSetupDialog,
+                                containerColor = palette.surface,
+                                title = {
+                                    Text(
+                                        text = "Enable Floating Windows",
+                                        color = palette.textPrimary,
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = "To open $appLabel in a real floating Android window:\n\n" +
+                                            "1. Open Developer Options below.\n" +
+                                            "2. Enable 'Force activities to be resizable' & 'Enable freeform windows'.\n" +
+                                            "3. Restart your phone once.",
+                                        color = palette.textSecondary,
+                                    )
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = viewModel::dismissFreeformSetupDialog) {
+                                        Text("Later", color = palette.textSecondary)
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = viewModel::openDeveloperOptionsSettings,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = palette.accent,
+                                            contentColor = palette.bg,
+                                        ),
+                                    ) {
+                                        Text("Developer Options")
+                                    }
+                                },
                             )
                         }
 

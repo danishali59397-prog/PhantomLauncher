@@ -195,11 +195,23 @@ fun AppDrawerScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = if (query.isNotBlank()) "No apps match \"$query\"" else "Loading apps…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = palette.textMuted,
-                    )
+                    if (query.isNotBlank()) {
+                        Text(
+                            text = "No apps match \"$query\"",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.textMuted,
+                        )
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            com.example.ui.components.PhantomPrismLoader(size = 42.dp)
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Syncing library…",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textMuted,
+                            )
+                        }
+                    }
                 }
             } else {
                 LazyVerticalGrid(

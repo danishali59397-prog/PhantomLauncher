@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCameraFront
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Security
@@ -95,6 +96,7 @@ import com.example.data.EdgePanelSide
 import com.example.data.FeatureGuide
 import com.example.data.GestureAction
 import com.example.data.HardwareProfile
+import com.example.data.IconCacheManager
 import com.example.data.IconShapeOption
 import com.example.data.IconSizeOption
 import com.example.data.IconStyleOption
@@ -107,8 +109,10 @@ import com.example.data.RelockTimer
 import com.example.data.SecuritySettings
 import com.example.data.SimpleGuides
 import com.example.data.UpdateUiState
+import com.example.service.FreeformLauncher
 import com.example.ui.components.FeatureGuideDialog
 import com.example.ui.components.FeatureInfoButton
+import com.example.ui.components.PhantomProgressPulse
 import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.PhantomAmber
@@ -128,6 +132,7 @@ fun ControlCenterScreen(
     iconCacheSizeKb: Long,
     updateState: UpdateUiState,
     allApps: List<AppEntry>,
+    iconCache: IconCacheManager,
     onClose: () -> Unit,
     onToggleGuestShield: () -> Unit,
     onActivateBlackoutCurtain: () -> Unit,
@@ -199,6 +204,7 @@ fun ControlCenterScreen(
     onSaveDisguise: (AppEntry, String, DisguiseIcon?, Boolean) -> Unit,
     onPickGalleryIcon: (AppEntry, String) -> Unit,
     onResetDisguise: (String) -> Unit,
+    onOpenDeveloperOptions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onClose() }
@@ -622,6 +628,7 @@ fun ControlCenterScreen(
                 FocusShieldCard(
                     settings = settings,
                     allApps = allApps,
+                    iconCache = iconCache,
                     focusUsageTodayMin = focusUsageTodayMin,
                     onSetFocusLimit = onSetFocusLimit,
                     onResetToday = onResetFocusUsageToday,
@@ -915,6 +922,21 @@ fun ControlCenterScreen(
                         selectedValue = settings.iconSize,
                         onSelect = onSetIconSize,
                     )
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
+                    val freeformReady = remember(context) { FreeformLauncher.isFreeformEnabled(context) }
+                    ActionSettingRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = "Floating Window Setup (System)",
+                        subtitle = if (freeformReady) {
+                            "Native freeform active • Long-press any app → Open in Window"
+                        } else {
+                            "Tap to open Developer Options and enable freeform windows"
+                        },
+                        guide = SimpleGuides.FREEFORM_WINDOW,
+                        onShowGuide = { activeGuide = it },
+                        testTag = "open_freeform_setup_btn",
+                        onClick = onOpenDeveloperOptions,
+                    )
                 }
 
                 // 9. PINs, Anti-Tamper, Intruder Selfie, Secret Guides & Backup
@@ -1082,14 +1104,9 @@ fun ControlCenterScreen(
 
                     if (updateState.isDownloading) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        LinearProgressIndicator(
-                            progress = { (updateState.downloadProgress / 100f).coerceIn(0f, 1f) },
-                            color = palette.accent,
-                            trackColor = palette.surfaceElevated,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(99.dp)),
+                        PhantomProgressPulse(
+                            progress = (updateState.downloadProgress / 100f).coerceIn(0f, 1f),
+                            height = 5.dp,
                         )
                     }
 
@@ -1207,6 +1224,7 @@ fun ControlCenterScreen(
     if (showLockedAppsPicker) {
         LockedAppsPickerDialog(
             apps = allApps,
+            iconCache = iconCache,
             onToggleLock = onToggleLockedApp,
             onDismiss = { showLockedAppsPicker = false },
         )
@@ -1215,6 +1233,7 @@ fun ControlCenterScreen(
     if (showStealthAppsManager) {
         StealthAppsManagerDialog(
             apps = allApps,
+            iconCache = iconCache,
             selfPackageName = context.packageName,
             onToggleHide = onToggleHiddenApp,
             onToggleLock = onToggleLockedApp,
@@ -1255,6 +1274,7 @@ fun ControlCenterScreen(
             currentAction = if (isLeft) settings.swipeLeftAction else settings.swipeRightAction,
             currentPackage = if (isLeft) settings.swipeLeftAppPackage else settings.swipeRightAppPackage,
             allApps = allApps,
+            iconCache = iconCache,
             onDismiss = { gestureDialogSide = null },
             onConfirm = { action, pkg ->
                 if (isLeft) onSetSwipeLeftAction(action, pkg) else onSetSwipeRightAction(action, pkg)

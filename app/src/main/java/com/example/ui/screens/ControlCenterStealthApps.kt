@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppEntry
 import com.example.data.DisguiseIcon
+import com.example.data.IconCacheManager
+import com.example.ui.components.AppCachedIcon
 import com.example.ui.components.DisguiseIconBadge
 import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.PhantomAmber
@@ -66,6 +68,7 @@ import com.example.ui.theme.PhantomEmerald
 @Composable
 fun StealthAppsManagerDialog(
     apps: List<AppEntry>,
+    iconCache: IconCacheManager,
     selfPackageName: String,
     onToggleHide: (String) -> Unit,
     onToggleLock: (String) -> Unit,
@@ -147,15 +150,29 @@ fun StealthAppsManagerDialog(
                             key = { it.packageName },
                             contentType = { "stealth_app_row" },
                         ) { entry ->
+                            val disguise = remember(entry.disguiseIconKey) { DisguiseIcon.fromKey(entry.disguiseIconKey) }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.surfaceElevated)
                                     .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
-                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                if (disguise != null) {
+                                    DisguiseIconBadge(disguise = disguise, size = 36.dp)
+                                } else {
+                                    AppCachedIcon(
+                                        packageName = entry.packageName,
+                                        customIconPath = entry.customIconPath,
+                                        label = entry.displayLabel,
+                                        iconVersion = entry.iconVersion,
+                                        iconCache = iconCache,
+                                        size = 36.dp,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = entry.displayLabel,

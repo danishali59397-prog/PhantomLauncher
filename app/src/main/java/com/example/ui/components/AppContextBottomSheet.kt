@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +60,7 @@ fun AppContextBottomSheet(
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
     onMoveToPage: (String, Int) -> Unit = { _, _ -> },
+    onOpenInWindow: (AppEntry) -> Unit = {},
     onOpenAppInfo: (String) -> Unit,
     onShareApk: (AppEntry) -> Unit,
 ) {
@@ -221,7 +223,17 @@ fun AppContextBottomSheet(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // 2. App Info
+            // 2. Open in Window (Native Android Freeform)
+            CleanContextActionRow(
+                icon = Icons.Rounded.PictureInPictureAlt,
+                title = "Open in Window",
+                subtitle = "Launch in Android's native floating window",
+                accent = palette.accent,
+                testTag = "ctx_open_in_window",
+                onClick = { onOpenInWindow(appEntry) },
+            )
+
+            // 3. App Info
             CleanContextActionRow(
                 icon = Icons.Rounded.Info,
                 title = "App Info",

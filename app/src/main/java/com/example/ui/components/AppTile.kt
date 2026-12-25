@@ -1,10 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,12 +65,28 @@ fun AppTile(
     val palette = LocalPhantomPalette.current
     val haptics = LocalHapticFeedback.current
     val disguise = remember(entry.disguiseIconKey) { DisguiseIcon.fromKey(entry.disguiseIconKey) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "app_tile_press_scale",
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true, color = palette.accent.copy(alpha = 0.25f)),
                 onClick = { onLaunch(entry.packageName) },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -113,7 +134,7 @@ fun AppTile(
 }
 
 /**
- * Pure Stealth Text Mode tile: typography-only Home entry with zero icons.
+ * Pure Stealth Text Mode tile: typography-only Home entry with tactile spring feedback.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -125,11 +146,21 @@ fun StealthTextAppRow(
 ) {
     val palette = LocalPhantomPalette.current
     val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.55f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "stealth_text_alpha",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = pressAlpha }
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true, color = palette.accent.copy(alpha = 0.2f)),
                 onClick = { onLaunch(entry.packageName) },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -192,14 +223,14 @@ fun AppCachedIcon(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(palette.surfaceElevated)
-                .border(1.dp, palette.border, shape),
+                .border(0.65.dp, Color.White.copy(alpha = 0.08f), shape),
             contentAlignment = Alignment.Center,
         ) {
+            PhantomIconShimmer(modifier = Modifier.matchParentSize())
             Text(
                 text = label.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.accent,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.accent.copy(alpha = 0.72f),
             )
         }
     }

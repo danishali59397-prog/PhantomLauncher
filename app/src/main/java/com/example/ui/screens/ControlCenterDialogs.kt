@@ -36,9 +36,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppEntry
+import com.example.data.DisguiseIcon
 import com.example.data.GestureAction
+import com.example.data.IconCacheManager
 import com.example.data.NotificationCloakMode
 import com.example.data.RelockTimer
+import com.example.ui.components.AppCachedIcon
+import com.example.ui.components.DisguiseIconBadge
 import com.example.ui.theme.PhantomBg
 import com.example.ui.theme.PhantomBorder
 import com.example.ui.theme.PhantomCyan
@@ -336,6 +340,7 @@ internal fun GesturePickerDialog(
     currentAction: GestureAction,
     currentPackage: String?,
     allApps: List<AppEntry>,
+    iconCache: IconCacheManager,
     onDismiss: () -> Unit,
     onConfirm: (GestureAction, String?) -> Unit,
 ) {
@@ -350,7 +355,12 @@ internal fun GesturePickerDialog(
         text = {
             if (pickingApp) {
                 LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
-                    items(items = allApps, key = { it.packageName }) { entry ->
+                    items(
+                        items = allApps,
+                        key = { it.packageName },
+                        contentType = { "gesture_app_row" },
+                    ) { entry ->
+                        val disguise = remember(entry.disguiseIconKey) { DisguiseIcon.fromKey(entry.disguiseIconKey) }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -359,19 +369,22 @@ internal fun GesturePickerDialog(
                                     selectedAction = GestureAction.LAUNCH_APP
                                     pickingApp = false
                                 }
-                                .padding(vertical = 10.dp),
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(
-                                selected = selectedPkg == entry.packageName,
-                                onClick = {
-                                    selectedPkg = entry.packageName
-                                    selectedAction = GestureAction.LAUNCH_APP
-                                    pickingApp = false
-                                },
-                                colors = RadioButtonDefaults.colors(selectedColor = PhantomCyan),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            if (disguise != null) {
+                                DisguiseIconBadge(disguise = disguise, size = 38.dp)
+                            } else {
+                                AppCachedIcon(
+                                    packageName = entry.packageName,
+                                    customIconPath = entry.customIconPath,
+                                    label = entry.displayLabel,
+                                    iconVersion = entry.iconVersion,
+                                    iconCache = iconCache,
+                                    size = 38.dp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (entry.isHidden) "${entry.displayLabel} (Hidden)" else entry.displayLabel,
@@ -384,8 +397,19 @@ internal fun GesturePickerDialog(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = PhantomTextMuted,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            RadioButton(
+                                selected = selectedPkg == entry.packageName,
+                                onClick = {
+                                    selectedPkg = entry.packageName
+                                    selectedAction = GestureAction.LAUNCH_APP
+                                    pickingApp = false
+                                },
+                                colors = RadioButtonDefaults.colors(selectedColor = PhantomCyan),
+                            )
                         }
                     }
                 }
@@ -444,6 +468,7 @@ internal fun GesturePickerDialog(
 @Composable
 internal fun LockedAppsPickerDialog(
     apps: List<AppEntry>,
+    iconCache: IconCacheManager,
     onToggleLock: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -457,7 +482,12 @@ internal fun LockedAppsPickerDialog(
                     .fillMaxWidth()
                     .height(340.dp),
             ) {
-                items(items = apps, key = { it.packageName }) { entry ->
+                items(
+                    items = apps,
+                    key = { it.packageName },
+                    contentType = { "locked_app_row" },
+                ) { entry ->
+                    val disguise = remember(entry.disguiseIconKey) { DisguiseIcon.fromKey(entry.disguiseIconKey) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -465,6 +495,35 @@ internal fun LockedAppsPickerDialog(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (disguise != null) {
+                            DisguiseIconBadge(disguise = disguise, size = 38.dp)
+                        } else {
+                            AppCachedIcon(
+                                packageName = entry.packageName,
+                                customIconPath = entry.customIconPath,
+                                label = entry.displayLabel,
+                                iconVersion = entry.iconVersion,
+                                iconCache = iconCache,
+                                size = 38.dp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = entry.displayLabel,
+                                color = PhantomTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = entry.packageName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PhantomTextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
                         Checkbox(
                             checked = entry.isLocked,
                             onCheckedChange = { onToggleLock(entry.packageName) },
@@ -473,11 +532,6 @@ internal fun LockedAppsPickerDialog(
                                 checkmarkColor = PhantomBg,
                             ),
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(entry.displayLabel, color = PhantomTextPrimary, maxLines = 1)
-                            Text(entry.packageName, style = MaterialTheme.typography.labelSmall, color = PhantomTextMuted, maxLines = 1)
-                        }
                     }
                 }
             }

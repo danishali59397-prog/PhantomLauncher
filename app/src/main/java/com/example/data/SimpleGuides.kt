@@ -309,5 +309,16 @@ object SimpleGuides {
             "Tap Size (S/M/L), Dark (83%/93%/100%), or ✕ anytime to adjust or close it.",
         ),
     )
+
+    val FREEFORM_WINDOW = FeatureGuide(
+        id = "freeform_window",
+        title = "Floating Window (Native Android)",
+        whatItDoes = "Opens any app inside Android's real built-in floating popup window on top of other apps — no fake overlay shortcuts or extra background services.",
+        steps = listOf(
+            "Tap 'Open Developer Options' below (or go to Settings → System → Developer options).",
+            "Turn ON 'Force activities to be resizable' and 'Enable freeform windows'.",
+            "Restart your phone once. Now long-press any app and tap 'Open in Window'.",
+        ),
+    )
 }
 

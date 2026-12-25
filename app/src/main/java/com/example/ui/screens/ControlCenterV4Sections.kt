@@ -664,6 +664,7 @@ fun AutoStealthScheduleCard(
 fun FocusShieldCard(
     settings: SecuritySettings,
     allApps: List<AppEntry>,
+    iconCache: com.example.data.IconCacheManager,
     focusUsageTodayMin: Map<String, Int>,
     onSetFocusLimit: (pkg: String, limitMin: Int) -> Unit,
     onResetToday: () -> Unit,
@@ -752,6 +753,7 @@ fun FocusShieldCard(
     if (showPicker) {
         FocusAppsPickerDialog(
             apps = allApps,
+            iconCache = iconCache,
             currentLimits = settings.focusLimits,
             usageTodayMin = focusUsageTodayMin,
             onSetLimit = onSetFocusLimit,
@@ -763,6 +765,7 @@ fun FocusShieldCard(
 @Composable
 private fun FocusAppsPickerDialog(
     apps: List<AppEntry>,
+    iconCache: com.example.data.IconCacheManager,
     currentLimits: Map<String, Int>,
     usageTodayMin: Map<String, Int>,
     onSetLimit: (String, Int) -> Unit,
@@ -787,9 +790,14 @@ private fun FocusAppsPickerDialog(
                     .heightIn(max = 380.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(apps, key = { it.packageName }) { app ->
+                items(
+                    items = apps,
+                    key = { it.packageName },
+                    contentType = { "focus_app_row" },
+                ) { app ->
                     val current = currentLimits[app.packageName] ?: 0
                     val used = usageTodayMin[app.packageName] ?: 0
+                    val disguise = remember(app.disguiseIconKey) { com.example.data.DisguiseIcon.fromKey(app.disguiseIconKey) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -800,18 +808,39 @@ private fun FocusAppsPickerDialog(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = app.displayLabel,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
+                            if (disguise != null) {
+                                com.example.ui.components.DisguiseIconBadge(disguise = disguise, size = 36.dp)
+                            } else {
+                                com.example.ui.components.AppCachedIcon(
+                                    packageName = app.packageName,
+                                    customIconPath = app.customIconPath,
+                                    label = app.displayLabel,
+                                    iconVersion = app.iconVersion,
+                                    iconCache = iconCache,
+                                    size = 36.dp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = app.displayLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = app.packageName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             if (used > 0 || current > 0) {
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (current > 0) "$used/$current min" else "$used min",
                                     style = MaterialTheme.typography.labelSmall,
@@ -819,7 +848,7 @@ private fun FocusAppsPickerDialog(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
