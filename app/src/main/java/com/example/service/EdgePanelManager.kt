@@ -237,6 +237,21 @@ class EdgePanelManager(
             edgeBtnLp(),
         )
 
+        // Privacy Reading Blind (software peep-guard over any app)
+        val blindOn = PrivacyBlindOverlayManager.isActive.value
+        card.addView(
+            makeEdgeButton(
+                label = if (blindOn) "Close Blind" else "Privacy Blind",
+                textColor = if (blindOn) Color.parseColor("#F87171") else Color.parseColor("#67E8F9"),
+                fill = if (blindOn) Color.parseColor("#331418") else Color.parseColor("#0D242C"),
+                stroke = if (blindOn) Color.parseColor("#F87171") else Color.parseColor("#00E5FF"),
+            ) {
+                removePanel()
+                PrivacyBlindOverlayManager.toggle(context)
+            },
+            edgeBtnLp(),
+        )
+
         // Flashlight
         card.addView(
             makeEdgeButton(

@@ -276,4 +276,38 @@ object SimpleGuides {
             "Counts reset automatically every midnight. Enter your Real PIN if you need extra time urgently.",
         ),
     )
+
+    val SMART_COMMAND_BAR = FeatureGuide(
+        id = "smart_command_bar",
+        title = "Smart Search Bar",
+        whatItDoes = "Turns your Home & Drawer search bar into a fast offline helper for math, unit conversions, dialing numbers, and 1-tap phone shortcuts.",
+        steps = listOf(
+            "Try math like '125*8' or unit conversion like '10km to mi' or '72f to c', then tap the answer to copy it.",
+            "Type shortcuts like 'lock', 'flash', 'blackout', 'blind', 'guest', 'wipe', 'wifi', or 'bt' for 1-tap actions.",
+            "Type any phone number (or 'call 0300...') to jump straight to the dialer.",
+        ),
+    )
+
+    val CLIPBOARD_GUARD = FeatureGuide(
+        id = "clipboard_guard",
+        title = "Clipboard Auto-Clear",
+        whatItDoes = "Automatically wipes copied passwords, OTP codes, bank numbers, and secret notes after a short timer so other apps cannot keep reading them.",
+        steps = listOf(
+            "Pick 30s, 60s, or 2 min (or turn Off if you prefer manual clearing).",
+            "Whenever you copy a note or text while using PhantomLauncher, a quiet countdown starts and erases the clipboard when it hits zero.",
+            "Tap 'Wipe Now' anytime—or type 'wipe' in the Search Bar—to erase your clipboard immediately.",
+        ),
+    )
+
+    val PRIVACY_BLIND = FeatureGuide(
+        id = "privacy_blind",
+        title = "Privacy Reading Blind",
+        whatItDoes = "Acts like a software privacy screen filter over ANY app, covering the top and bottom in dark shade while letting you read and tap right through the clear middle window.",
+        steps = listOf(
+            "Allow 'Show Lock Screen on Apps' in Setup, then tap 'Privacy Blind' here, in the Edge Panel, or type 'blind' in Search.",
+            "Drag the 'DRAG BLIND' pill up or down to move the clear reading window over whatever you are reading.",
+            "Tap Size (S/M/L), Dark (83%/93%/100%), or ✕ anytime to adjust or close it.",
+        ),
+    )
 }
+

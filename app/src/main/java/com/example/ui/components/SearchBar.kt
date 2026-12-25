@@ -20,10 +20,21 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,85 +53,159 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.example.data.SmartMathParser
-import com.example.ui.theme.PhantomBorder
-import com.example.ui.theme.PhantomCyan
-import com.example.ui.theme.PhantomCyanDim
-import com.example.ui.theme.PhantomSurface
-import com.example.ui.theme.PhantomTextMuted
-import com.example.ui.theme.PhantomTextPrimary
+import com.example.PhantomApp
+import com.example.data.CommandActionType
+import com.example.data.CommandBarEngine
+import com.example.data.CommandResult
+import com.example.ui.theme.LocalPhantomPalette
 
 /**
- * Isolated Smart Command Search Bar:
- * - Instant offline math calculator (+, -, *, /, %, parentheses) with tap-to-copy result pill
- * - Smart secret code interception (default #786#) for Hidden Vault
- * - Holds its own text state so typing never recomposes Home clock or unselected tiles
+ * Isolated Smart Command Search Bar (v5.0):
+ * - Instant offline math calculator (+, -, *, /, %, parentheses)
+ * - Offline unit converter (km/mi/m/ft/cm/in, kg/lb/g/oz, c/f, l/gal, gb/mb/kb)
+ * - 1-tap stealth & system shortcuts (lock, flash, blackout, blind, guest, wipe, wifi, bt, control)
+ * - Safe dialer shortcut (ACTION_DIAL, no CALL_PHONE permission)
+ * - Secret vault code interception (default #786#)
+ * - Keeps its own text state so typing never recomposes Home clock or unselected tiles
  */
 @Composable
 fun QuickSearchBar(
     secretCode: String,
-    placeholder: String = "Search apps or do math…",
+    placeholder: String = "Search apps, math, or commands…",
     initialQuery: String = "",
+    smartEnabled: Boolean = true,
     onQueryChange: (String) -> Unit,
     onSecretCodeEntered: () -> Unit,
+    onCommandAction: (CommandResult.QuickAction) -> Unit = {},
     onSearchAction: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val palette = LocalPhantomPalette.current
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var copiedBanner by remember { mutableStateOf(false) }
 
-    val mathResult by remember {
-        derivedStateOf { SmartMathParser.tryEvaluate(query) }
+    val commandResult by remember(smartEnabled) {
+        derivedStateOf { CommandBarEngine.evaluate(query, smartEnabled = smartEnabled) }
     }
 
     val shape = RoundedCornerShape(26.dp)
 
     Column(modifier = modifier) {
-        val result = mathResult
-        if (result != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(PhantomCyanDim)
-                    .border(1.dp, PhantomCyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                    .clickable {
-                        val cm = context.getSystemService(ClipboardManager::class.java)
-                        cm?.setPrimaryClip(ClipData.newPlainText("Math result", result))
-                        copiedBanner = true
+        when (val result = commandResult) {
+            is CommandResult.MathOrUnit -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.accentDim)
+                        .border(1.dp, palette.accent.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
+                        .clickable {
+                            val cm = context.getSystemService(ClipboardManager::class.java)
+                            cm?.setPrimaryClip(ClipData.newPlainText(result.label, result.value))
+                            (context.applicationContext as? PhantomApp)
+                                ?.container?.clipboardGuard?.notifyCopiedSensitive(fallbackSeconds = 0)
+                            copiedBanner = true
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("search_math_result_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (result.isUnitConversion) Icons.Rounded.SwapHoriz else Icons.Rounded.Calculate,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (result.isUnitConversion) {
+                            Text(
+                                text = result.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                            )
+                        }
+                        Text(
+                            text = if (result.isUnitConversion) result.value else "= ${result.value}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary,
+                        )
                     }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .testTag("search_math_result_pill"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Calculate,
-                    contentDescription = null,
-                    tint = PhantomCyan,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "= $result",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PhantomTextPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = "Copy answer",
-                    tint = PhantomCyan,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (copiedBanner) "Copied" else "Tap to copy",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PhantomCyan,
-                )
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy answer",
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (copiedBanner) "Copied" else "Copy",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.accent,
+                    )
+                }
             }
+
+            is CommandResult.QuickAction -> {
+                val icon = when (result.type) {
+                    CommandActionType.LOCK_SCREEN -> Icons.Rounded.Lock
+                    CommandActionType.TOGGLE_FLASHLIGHT -> Icons.Rounded.FlashlightOn
+                    CommandActionType.BLACKOUT_SCREEN -> Icons.Rounded.DarkMode
+                    CommandActionType.PRIVACY_BLIND -> Icons.Rounded.VisibilityOff
+                    CommandActionType.TOGGLE_GUEST_SHIELD -> Icons.Rounded.Shield
+                    CommandActionType.OPEN_CONTROL_CENTER -> Icons.Rounded.Tune
+                    CommandActionType.OPEN_WIFI_SETTINGS -> Icons.Rounded.Wifi
+                    CommandActionType.OPEN_BLUETOOTH_SETTINGS -> Icons.Rounded.Bluetooth
+                    CommandActionType.WIPE_CLIPBOARD -> Icons.Rounded.CleaningServices
+                    CommandActionType.DIAL_NUMBER -> Icons.Rounded.Call
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.accentDim)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                        .clickable {
+                            query = ""
+                            copiedBanner = false
+                            onQueryChange("")
+                            onCommandAction(result)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("search_quick_action_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = result.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary,
+                        )
+                        Text(
+                            text = result.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary,
+                        )
+                    }
+                    Text(
+                        text = "RUN",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.accent,
+                    )
+                }
+            }
+
+            null -> Unit
         }
 
         Row(
@@ -128,15 +213,15 @@ fun QuickSearchBar(
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clip(shape)
-                .background(PhantomSurface.copy(alpha = 0.90f))
-                .border(1.dp, PhantomBorder, shape)
+                .background(palette.surface.copy(alpha = 0.90f))
+                .border(1.dp, palette.border, shape)
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = "Search",
-                tint = PhantomCyan.copy(alpha = 0.85f),
+                tint = palette.accent.copy(alpha = 0.85f),
                 modifier = Modifier.size(20.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -148,7 +233,7 @@ fun QuickSearchBar(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = PhantomTextMuted,
+                        color = palette.textMuted,
                     )
                 }
                 BasicTextField(
@@ -165,8 +250,8 @@ fun QuickSearchBar(
                         }
                     },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = PhantomTextPrimary),
-                    cursorBrush = SolidColor(PhantomCyan),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
+                    cursorBrush = SolidColor(palette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
@@ -175,7 +260,14 @@ fun QuickSearchBar(
                                 onQueryChange("")
                                 onSecretCodeEntered()
                             } else {
-                                onSearchAction(query)
+                                val cmd = commandResult
+                                if (cmd is CommandResult.QuickAction) {
+                                    query = ""
+                                    onQueryChange("")
+                                    onCommandAction(cmd)
+                                } else {
+                                    onSearchAction(query)
+                                }
                             }
                         },
                     ),
@@ -196,7 +288,7 @@ fun QuickSearchBar(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Clear search",
-                        tint = PhantomTextMuted,
+                        tint = palette.textMuted,
                         modifier = Modifier.size(18.dp),
                     )
                 }

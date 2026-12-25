@@ -271,6 +271,9 @@ data class SecuritySettings(
     val autoStealthGuestShield: Boolean = true,
     val autoStealthCalmNight: Boolean = false,
     val focusLimits: Map<String, Int> = emptyMap(),
+    // v5.0 smart tools & stealth extras
+    val smartCommandBarEnabled: Boolean = true,
+    val clipboardClearTimer: ClipboardClearTimer = ClipboardClearTimer.SEC_60,
 )
 
 @Immutable
@@ -329,4 +332,6 @@ data class LauncherUiState(
     val pinErrorMessage: String? = null,
     val wrongPinCount: Int = 0,
     val iconCacheEpoch: Int = 0,
+    val clipboardCountdownSec: Int = 0,
+    val isPrivacyBlindActive: Boolean = false,
 )

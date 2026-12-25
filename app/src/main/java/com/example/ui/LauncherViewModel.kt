@@ -1,14 +1,19 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.PhantomApp
 import com.example.data.AppEntry
 import com.example.data.AppUpdater
 import com.example.data.BackupManager
+import com.example.data.ClipboardClearTimer
 import com.example.data.ClockStyleOption
+import com.example.data.CommandActionType
+import com.example.data.CommandResult
 import com.example.data.CustomAppOverride
 import com.example.data.DisguiseIcon
 import com.example.data.EdgePanelSide
@@ -35,6 +40,7 @@ import com.example.service.FlashlightHelper
 import com.example.service.IntruderCameraCapture
 import com.example.service.PermissionHelper
 import com.example.service.PhantomAccessibilityService
+import com.example.service.PrivacyBlindOverlayManager
 import com.example.ui.theme.extractWallpaperAccent
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +58,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val notesRepo = app.container.notesVaultRepository
     private val vaultAlertsRepo = app.container.vaultAlertsRepository
     private val focusTracker = app.container.focusUsageTracker
+    private val clipboardGuard = app.container.clipboardGuard
     private val appRepo = app.container.appRepository
     val iconCache = app.container.iconCache
     private val unlockSessions = app.container.unlockSessions
@@ -132,6 +139,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     iconCache.setUltraMode(updatedProfile.effectiveUltra)
                     _uiState.update { it.copy(hardwareProfile = updatedProfile) }
                 }
+                clipboardGuard.updateTimerSetting(computed.settings.clipboardClearTimer)
                 if (theme != lastThemeOption) {
                     lastThemeOption = theme
                     if (theme == LuxuryThemeOption.WALLPAPER_SYNC) {
@@ -177,6 +185,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update { it.copy(focusUsageTodayMin = usage) }
             }
         }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            clipboardGuard.remainingSeconds.collect { left ->
+                _uiState.update { it.copy(clipboardCountdownSec = left) }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            PrivacyBlindOverlayManager.isActive.collect { active ->
+                _uiState.update { it.copy(isPrivacyBlindActive = active) }
+            }
+        }
+    }
+
+    fun onForegroundResume() {
+        clipboardGuard.attachForegroundListener()
+        refreshPermissions()
+    }
+
+    fun onForegroundPause() {
+        clipboardGuard.detachForegroundListener()
     }
 
     private suspend fun seedInitialDockAndFavorites(rawApps: List<RawAppInfo>) {
@@ -300,6 +329,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun launchApp(packageName: String) {
+        if (packageName == app.packageName) {
+            navigateTo(OverlayScreen.CONTROL_CENTER)
+            return
+        }
         val ok = appRepo.launchApp(packageName)
         if (ok) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -924,6 +957,73 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             focusTracker.resetToday()
             postStatus("Today's focus timers reset")
+        }
+    }
+
+    // --- v5.0 Smart Command Bar, Clipboard Auto-Clear & Privacy Reading Blind ---
+
+    fun setSmartCommandBarEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setSmartCommandBarEnabled(enabled) }
+    }
+
+    fun setClipboardClearTimer(timer: ClipboardClearTimer) {
+        clipboardGuard.updateTimerSetting(timer)
+        viewModelScope.launch { prefsRepo.setClipboardClearTimer(timer) }
+    }
+
+    fun wipeClipboardNow() {
+        val ok = clipboardGuard.wipeNow()
+        postStatus(if (ok) "Clipboard wiped clean" else "Clipboard is already clear")
+    }
+
+    fun togglePrivacyBlind() {
+        if (!Settings.canDrawOverlays(getApplication())) {
+            postStatus("Allow 'Show Lock Screen on Apps' in Setup first")
+            PermissionHelper.openOverlaySettings(getApplication())
+            return
+        }
+        val active = PrivacyBlindOverlayManager.toggle(getApplication())
+        if (!active) {
+            postStatus("Privacy Blind closed")
+        }
+    }
+
+    fun executeCommandAction(action: CommandResult.QuickAction) {
+        val ctx = getApplication<Application>()
+        when (action.type) {
+            CommandActionType.LOCK_SCREEN -> {
+                val svc = PhantomAccessibilityService.instance
+                if (svc != null) svc.lockScreenOnly()
+                else postStatus("Turn on Lock Protection in Setup to lock screen")
+            }
+            CommandActionType.TOGGLE_FLASHLIGHT -> toggleFlashlight()
+            CommandActionType.BLACKOUT_SCREEN -> activateBlackoutCurtain()
+            CommandActionType.PRIVACY_BLIND -> togglePrivacyBlind()
+            CommandActionType.TOGGLE_GUEST_SHIELD -> onGuestShieldToggleClicked()
+            CommandActionType.OPEN_CONTROL_CENTER -> navigateTo(OverlayScreen.CONTROL_CENTER)
+            CommandActionType.WIPE_CLIPBOARD -> wipeClipboardNow()
+            CommandActionType.OPEN_WIFI_SETTINGS -> {
+                runCatching {
+                    val intent = Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    ctx.startActivity(intent)
+                }
+            }
+            CommandActionType.OPEN_BLUETOOTH_SETTINGS -> {
+                runCatching {
+                    val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    ctx.startActivity(intent)
+                }
+            }
+            CommandActionType.DIAL_NUMBER -> {
+                val num = action.payload.orEmpty()
+                if (num.isNotEmpty()) {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ctx.startActivity(intent)
+                    }
+                }
+            }
         }
     }
 

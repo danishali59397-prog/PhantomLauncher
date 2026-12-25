@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.AppEntry
 import com.example.data.ClockStyleOption
+import com.example.data.CommandResult
 import com.example.data.IconCacheManager
 import com.example.data.IconShapeOption
 import com.example.data.IconSizeOption
@@ -100,6 +101,8 @@ fun HomeScreen(
     onSwipeRight: () -> Unit,
     onDoubleTapEmpty: () -> Unit,
     onSecretCodeEntered: () -> Unit,
+    smartCommandBarEnabled: Boolean = true,
+    onCommandAction: (CommandResult.QuickAction) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPhantomPalette.current
@@ -374,14 +377,16 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Isolated Quick Search Bar
+            // Isolated Smart Command Search Bar
             QuickSearchBar(
                 secretCode = secretCode,
+                smartEnabled = smartCommandBarEnabled,
                 onQueryChange = { searchQuery = it },
                 onSecretCodeEntered = {
                     searchQuery = ""
                     onSecretCodeEntered()
                 },
+                onCommandAction = onCommandAction,
                 onSearchAction = {
                     searchResults.firstOrNull()?.let { first ->
                         searchQuery = ""

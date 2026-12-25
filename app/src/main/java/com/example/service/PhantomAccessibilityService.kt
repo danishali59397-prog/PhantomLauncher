@@ -86,6 +86,7 @@ class PhantomAccessibilityService : AccessibilityService() {
                     stopFocusTimer()
                     mainHandler.post {
                         edgePanelManager.removeAll()
+                        PrivacyBlindOverlayManager.dismiss()
                         overlayManager.dismiss()
                     }
                     (applicationContext as? PhantomApp)?.container?.unlockSessions?.clearAllSessions()
@@ -369,6 +370,7 @@ class PhantomAccessibilityService : AccessibilityService() {
         runCatching { unregisterReceiver(screenReceiver) }
         if (::panicDetector.isInitialized) panicDetector.stop()
         if (::edgePanelManager.isInitialized) mainHandler.post { edgePanelManager.removeAll() }
+        mainHandler.post { PrivacyBlindOverlayManager.dismiss() }
         if (::overlayManager.isInitialized) mainHandler.post { overlayManager.dismiss() }
         serviceScope.cancel()
     }

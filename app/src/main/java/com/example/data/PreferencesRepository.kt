@@ -78,6 +78,9 @@ data class StoredLauncherData(
     val autoStealthGuestShield: Boolean = true,
     val autoStealthCalmNight: Boolean = false,
     val focusLimits: Map<String, Int> = emptyMap(),
+    // v5.0 preferences
+    val smartCommandBarEnabled: Boolean = true,
+    val clipboardClearTimer: ClipboardClearTimer = ClipboardClearTimer.SEC_60,
 ) {
     fun toSecuritySettings(): SecuritySettings = SecuritySettings(
         isPinConfigured = !realPinHash.isNullOrEmpty() && !realPinSalt.isNullOrEmpty(),
@@ -126,6 +129,8 @@ data class StoredLauncherData(
         autoStealthGuestShield = autoStealthGuestShield,
         autoStealthCalmNight = autoStealthCalmNight,
         focusLimits = focusLimits,
+        smartCommandBarEnabled = smartCommandBarEnabled,
+        clipboardClearTimer = clipboardClearTimer,
     )
 }
 
@@ -189,6 +194,9 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_AUTO_STEALTH_GUEST = booleanPreferencesKey("v4_auto_stealth_guest")
         private val KEY_AUTO_STEALTH_NIGHT = booleanPreferencesKey("v4_auto_stealth_night")
         private val KEY_FOCUS_LIMITS_JSON = stringPreferencesKey("v4_focus_limits_json")
+        // v5.0 keys
+        private val KEY_SMART_COMMAND_BAR = booleanPreferencesKey("v5_smart_command_bar")
+        private val KEY_CLIPBOARD_TIMER = stringPreferencesKey("v5_clipboard_clear_timer")
     }
 
     val intrudersDir: File by lazy {
@@ -268,6 +276,8 @@ class PreferencesRepository(private val context: Context) {
             autoStealthGuestShield = prefs[KEY_AUTO_STEALTH_GUEST] ?: true,
             autoStealthCalmNight = prefs[KEY_AUTO_STEALTH_NIGHT] ?: false,
             focusLimits = decodeIntMap(prefs[KEY_FOCUS_LIMITS_JSON]),
+            smartCommandBarEnabled = prefs[KEY_SMART_COMMAND_BAR] ?: true,
+            clipboardClearTimer = ClipboardClearTimer.fromKey(prefs[KEY_CLIPBOARD_TIMER]),
         )
     }
 
@@ -481,6 +491,16 @@ class PreferencesRepository(private val context: Context) {
             if (limitMinutes <= 0) current.remove(packageName) else current[packageName] = limitMinutes
             prefs[KEY_FOCUS_LIMITS_JSON] = encodeIntMap(current)
         }
+    }
+
+    // --- v5.0 Smart Command Bar & Clipboard Auto-Clear ---
+
+    suspend fun setSmartCommandBarEnabled(enabled: Boolean) {
+        context.phantomDataStore.edit { it[KEY_SMART_COMMAND_BAR] = enabled }
+    }
+
+    suspend fun setClipboardClearTimer(timer: ClipboardClearTimer) {
+        context.phantomDataStore.edit { it[KEY_CLIPBOARD_TIMER] = timer.key }
     }
 
     suspend fun moveFavorite(packageName: String, delta: Int) {

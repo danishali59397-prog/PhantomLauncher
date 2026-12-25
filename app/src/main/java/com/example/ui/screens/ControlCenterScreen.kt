@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.AppEntry
 import com.example.data.AppUpdater
+import com.example.data.ClipboardClearTimer
 import com.example.data.ClockStyleOption
 import com.example.data.EdgePanelSide
 import com.example.data.FeatureGuide
@@ -193,6 +194,12 @@ fun ControlCenterScreen(
     onSetAutoStealthCalmNight: (Boolean) -> Unit,
     onSetFocusLimit: (String, Int) -> Unit,
     onResetFocusUsageToday: () -> Unit,
+    clipboardCountdownSec: Int,
+    isPrivacyBlindActive: Boolean,
+    onTogglePrivacyBlind: () -> Unit,
+    onSetClipboardClearTimer: (ClipboardClearTimer) -> Unit,
+    onWipeClipboardNow: () -> Unit,
+    onSetSmartCommandBarEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onClose() }
@@ -601,6 +608,28 @@ fun ControlCenterScreen(
                     focusUsageTodayMin = focusUsageTodayMin,
                     onSetFocusLimit = onSetFocusLimit,
                     onResetToday = onResetFocusUsageToday,
+                    onShowGuide = { activeGuide = it },
+                )
+
+                // 3c. v5.0 Smart Tools & Public Privacy
+                PrivacyBlindCard(
+                    isActive = isPrivacyBlindActive,
+                    isOverlayGranted = permissions.isOverlayGranted,
+                    onToggleBlind = onTogglePrivacyBlind,
+                    onShowGuide = { activeGuide = it },
+                )
+
+                ClipboardGuardCard(
+                    selectedTimer = settings.clipboardClearTimer,
+                    countdownSec = clipboardCountdownSec,
+                    onSelectTimer = onSetClipboardClearTimer,
+                    onWipeNow = onWipeClipboardNow,
+                    onShowGuide = { activeGuide = it },
+                )
+
+                SmartCommandBarCard(
+                    enabled = settings.smartCommandBarEnabled,
+                    onToggleEnabled = onSetSmartCommandBarEnabled,
                     onShowGuide = { activeGuide = it },
                 )
 

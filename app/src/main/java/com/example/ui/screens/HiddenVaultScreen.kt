@@ -652,7 +652,13 @@ private fun SecretNotesList(
                                     }
                                 }
                                 cm?.setPrimaryClip(clip)
-                                onCopyMessage("Copied to clipboard")
+                                if (markClipboardSensitive) {
+                                    (context.applicationContext as? com.example.PhantomApp)
+                                        ?.container?.clipboardGuard?.notifyCopiedSensitive(fallbackSeconds = 60)
+                                    onCopyMessage("Copied • auto-clears soon")
+                                } else {
+                                    onCopyMessage("Copied to clipboard")
+                                }
                             },
                         ) {
                             Icon(

@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.AppEntry
+import com.example.data.CommandResult
 import com.example.data.IconCacheManager
 import com.example.data.IconShapeOption
 import com.example.data.IconSizeOption
@@ -85,6 +86,8 @@ fun AppDrawerScreen(
     onLongPressApp: (AppEntry) -> Unit,
     onClose: () -> Unit,
     onSecretCodeEntered: () -> Unit,
+    smartCommandBarEnabled: Boolean = true,
+    onCommandAction: (CommandResult.QuickAction) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onClose() }
@@ -170,12 +173,14 @@ fun AppDrawerScreen(
 
         QuickSearchBar(
             secretCode = secretCode,
-            placeholder = "Search apps…",
+            placeholder = "Search apps, math, or commands…",
+            smartEnabled = smartCommandBarEnabled,
             onQueryChange = { query = it },
             onSecretCodeEntered = {
                 query = ""
                 onSecretCodeEntered()
             },
+            onCommandAction = onCommandAction,
             onSearchAction = {
                 filteredApps.firstOrNull()?.let { onLaunchApp(it.packageName) }
             },

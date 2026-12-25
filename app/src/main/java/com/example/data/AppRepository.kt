@@ -48,7 +48,7 @@ class AppRepository(
             for (ri in resolveInfos) {
                 val ai = ri.activityInfo ?: continue
                 val pkg = ai.packageName ?: continue
-                if (pkg == selfPkg || !seen.add(pkg)) continue
+                if (!seen.add(pkg)) continue
                 val label = runCatching { ri.loadLabel(pm).toString().trim() }
                     .getOrDefault(pkg)
                     .ifBlank { pkg }
@@ -57,6 +57,19 @@ class AppRepository(
                         packageName = pkg,
                         activityName = ai.name ?: "",
                         label = label,
+                    ),
+                )
+            }
+            if (seen.add(selfPkg)) {
+                val selfLabel = runCatching {
+                    val appInfo = pm.getApplicationInfo(selfPkg, 0)
+                    pm.getApplicationLabel(appInfo).toString().trim()
+                }.getOrDefault("PhantomLauncher").ifBlank { "PhantomLauncher" }
+                add(
+                    RawAppInfo(
+                        packageName = selfPkg,
+                        activityName = "com.example.MainActivity",
+                        label = selfLabel,
                     ),
                 )
             }

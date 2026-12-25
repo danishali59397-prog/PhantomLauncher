@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import com.example.data.AppRepository
+import com.example.data.ClipboardGuard
 import com.example.data.FocusUsageTracker
 import com.example.data.IconCacheManager
 import com.example.data.NotesVaultRepository
@@ -33,6 +34,7 @@ class AppContainer(app: Application) {
     val notesVaultRepository: NotesVaultRepository by lazy { NotesVaultRepository(app) }
     val vaultAlertsRepository: VaultAlertsRepository by lazy { VaultAlertsRepository(app) }
     val focusUsageTracker: FocusUsageTracker by lazy { FocusUsageTracker(app) }
+    val clipboardGuard: ClipboardGuard by lazy { ClipboardGuard(app) }
     val appRepository: AppRepository by lazy { AppRepository(app, iconCache) }
     val unlockSessions: UnlockSessionManager by lazy { UnlockSessionManager() }
 }

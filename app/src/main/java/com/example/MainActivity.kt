@@ -158,6 +158,8 @@ class MainActivity : FragmentActivity() {
                                         onSwipeRight = viewModel::handleSwipeRightHome,
                                         onDoubleTapEmpty = viewModel::handleDoubleTapEmptySpace,
                                         onSecretCodeEntered = viewModel::handleSecretCodeTrigger,
+                                        smartCommandBarEnabled = state.settings.smartCommandBarEnabled,
+                                        onCommandAction = viewModel::executeCommandAction,
                                     )
                                 }
 
@@ -176,6 +178,8 @@ class MainActivity : FragmentActivity() {
                                         onLongPressApp = viewModel::selectAppForContextMenu,
                                         onClose = viewModel::navigateHome,
                                         onSecretCodeEntered = viewModel::handleSecretCodeTrigger,
+                                        smartCommandBarEnabled = state.settings.smartCommandBarEnabled,
+                                        onCommandAction = viewModel::executeCommandAction,
                                     )
                                 }
 
@@ -268,6 +272,12 @@ class MainActivity : FragmentActivity() {
                                         onSetAutoStealthCalmNight = viewModel::setAutoStealthCalmNight,
                                         onSetFocusLimit = viewModel::setFocusLimit,
                                         onResetFocusUsageToday = viewModel::resetFocusUsageToday,
+                                        clipboardCountdownSec = state.clipboardCountdownSec,
+                                        isPrivacyBlindActive = state.isPrivacyBlindActive,
+                                        onTogglePrivacyBlind = viewModel::togglePrivacyBlind,
+                                        onSetClipboardClearTimer = viewModel::setClipboardClearTimer,
+                                        onWipeClipboardNow = viewModel::wipeClipboardNow,
+                                        onSetSmartCommandBarEnabled = viewModel::setSmartCommandBarEnabled,
                                     )
                                 }
 
@@ -447,7 +457,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshPermissions()
+        viewModel.onForegroundResume()
+    }
+
+    override fun onPause() {
+        viewModel.onForegroundPause()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
