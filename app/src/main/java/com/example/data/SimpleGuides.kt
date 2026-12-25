@@ -230,7 +230,7 @@ object SimpleGuides {
         steps = listOf(
             "Tap any of the 6 themes (Obsidian, Royal Gold, Emerald, Crimson, Arctic, or Wallpaper).",
             "Pick your favorite clock style and toggle the date & battery pill.",
-            "Tip: Long-press the Home clock anytime to open Phantom Control fast.",
+            "Tip: Open the App Drawer and tap the PhantomLauncher icon anytime to open Phantom Control.",
         ),
     )
 

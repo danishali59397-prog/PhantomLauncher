@@ -200,7 +200,6 @@ class MainActivity : FragmentActivity() {
                                         onLaunchApp = viewModel::launchApp,
                                         onLongPressApp = viewModel::selectAppForContextMenu,
                                         onOpenDrawer = { viewModel.navigateTo(OverlayScreen.DRAWER) },
-                                        onOpenControlCenter = { viewModel.navigateTo(OverlayScreen.CONTROL_CENTER) },
                                         onActivePageChanged = viewModel::setActiveHomePage,
                                         onSwipeLeft = viewModel::handleSwipeLeftHome,
                                         onSwipeRight = viewModel::handleSwipeRightHome,

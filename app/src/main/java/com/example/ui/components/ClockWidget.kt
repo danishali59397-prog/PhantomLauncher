@@ -5,11 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,22 +54,19 @@ import java.util.Locale
 
 /**
  * Isolated Clock composable driven strictly by ACTION_TIME_TICK (1 update/minute).
- * Supports 4 luxury clock styles, optional Battery % + Date pill, ambient glow in Ultra mode,
- * and secret long-press shortcut to open Phantom Control Center directly.
+ * Supports 4 luxury clock styles, optional Battery % + Date metadata, and ambient glow in Ultra mode.
+ * Pure display timepiece: zero hidden gestures or Control Center triggers.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ClockWidget(
     guestShieldActive: Boolean,
     clockStyle: ClockStyleOption = ClockStyleOption.MINIMAL_DIGITAL,
     showClockMeta: Boolean = true,
-    onOpenControlCenter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val palette = LocalPhantomPalette.current
     val isUltra = LocalIsUltraMode.current
-    val haptics = LocalHapticFeedback.current
 
     var timeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var batteryPct by remember { mutableIntStateOf(readBatteryPercent(context).first) }
@@ -115,13 +106,6 @@ fun ClockWidget(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
-            .combinedClickable(
-                onClick = { },
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onOpenControlCenter()
-                },
-            )
             .testTag("home_clock_widget"),
     ) {
         // Subtle ambient theme glow strictly in Ultra mode
@@ -288,7 +272,6 @@ fun ClockWidget(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
                                 .background(PhantomAmberDim.copy(alpha = 0.85f))
-                                .clickable { onOpenControlCenter() }
                                 .padding(horizontal = 9.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

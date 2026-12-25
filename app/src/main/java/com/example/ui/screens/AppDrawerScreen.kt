@@ -126,48 +126,80 @@ fun AppDrawerScreen(
 
     val tileIconDp = (iconSize.dpValue - if (columns == 5) 4 else 2).coerceAtLeast(40).dp
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
-            .widthIn(max = 680.dp),
+            .background(palette.bg),
     ) {
-        Row(
+        // Subtle Aether-Noir ambient top horizon glow (zero live blur cost on Lite 4GB)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(220.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = if (isUltra) 0.13f else 0.08f),
+                            palette.bg.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter),
         ) {
-            Text(
-                text = "All Apps",
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.textPrimary,
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "${filteredApps.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.accent,
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(palette.accentDim.copy(alpha = 0.85f))
-                    .border(0.6.dp, palette.accent.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
-                    .padding(horizontal = 9.dp, vertical = 2.dp),
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.testTag("close_drawer_button"),
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Back to home",
-                    tint = palette.textSecondary,
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(palette.accent, palette.accent.copy(alpha = 0.25f)),
+                            ),
+                        ),
                 )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "All Apps",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.textPrimary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "${filteredApps.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(palette.accentDim.copy(alpha = 0.85f))
+                        .border(0.6.dp, palette.accent.copy(alpha = 0.26f), RoundedCornerShape(99.dp))
+                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("close_drawer_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Back to home",
+                        tint = palette.textSecondary,
+                    )
+                }
             }
-        }
 
         QuickSearchBar(
             secretCode = secretCode,
@@ -230,37 +262,79 @@ fun AppDrawerScreen(
                             span = { GridItemSpan(maxLineSpan) },
                             contentType = "frequent_header",
                         ) {
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                                     .phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
-                                    .padding(horizontal = 10.dp, vertical = 12.dp)
                                     .testTag("frequent_apps_row"),
                             ) {
-                                Text(
-                                    text = "FREQUENT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent,
-                                    letterSpacing = 1.2.sp,
-                                    modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+                                // Top specular accent notch
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .width(34.dp)
+                                        .height(2.dp)
+                                        .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    palette.accent.copy(alpha = if (isUltra) 0.72f else 0.48f),
+                                                    Color.Transparent,
+                                                ),
+                                            ),
+                                        ),
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 12.dp),
                                 ) {
-                                    frequentApps.forEach { freq ->
-                                        AppTile(
-                                            entry = freq,
-                                            iconCache = iconCache,
-                                            onLaunch = onLaunchApp,
-                                            onLongPress = onLongPressApp,
-                                            showLabel = true,
-                                            iconSize = 44.dp,
-                                            iconShape = iconShape,
-                                            iconStyle = iconStyle,
-                                            modifier = Modifier.weight(1f),
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 6.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "FREQUENT",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.accent,
+                                            letterSpacing = 1.4.sp,
                                         )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(0.5.dp)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(
+                                                            palette.accent.copy(alpha = 0.28f),
+                                                            Color.Transparent,
+                                                        ),
+                                                    ),
+                                                ),
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                    ) {
+                                        frequentApps.forEach { freq ->
+                                            AppTile(
+                                                entry = freq,
+                                                iconCache = iconCache,
+                                                onLaunch = onLaunchApp,
+                                                onLongPress = onLongPressApp,
+                                                showLabel = true,
+                                                iconSize = 44.dp,
+                                                iconShape = iconShape,
+                                                iconStyle = iconStyle,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -305,6 +379,19 @@ fun AppDrawerScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(palette.bg, Color.Transparent),
+                            ),
+                        ),
+                )
+
+                // Subtle bottom gradient fade so icons melt smoothly above the gesture bar
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, palette.bg.copy(alpha = 0.88f)),
                             ),
                         ),
                 )
@@ -373,6 +460,7 @@ fun AppDrawerScreen(
                     )
                 }
             }
+        }
         }
     }
 }

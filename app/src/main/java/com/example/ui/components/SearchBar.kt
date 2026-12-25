@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +34,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,7 +67,7 @@ import com.example.ui.theme.phantomGlassSurface
  * Isolated Smart Command Search Bar (v5.0):
  * - Instant offline math calculator (+, -, *, /, %, parentheses)
  * - Offline unit converter (km/mi/m/ft/cm/in, kg/lb/g/oz, c/f, l/gal, gb/mb/kb)
- * - 1-tap stealth & system shortcuts (lock, flash, blackout, blind, guest, wipe, wifi, bt, control)
+ * - 1-tap stealth & system shortcuts (lock, flash, blackout, blind, guest, wipe, wifi, bt)
  * - Safe dialer shortcut (ACTION_DIAL, no CALL_PHONE permission)
  * - Secret vault code interception (default #786#)
  * - Keeps its own text state so typing never recomposes Home clock or unselected tiles
@@ -87,6 +89,21 @@ fun QuickSearchBar(
     val isUltra = LocalIsUltraMode.current
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var copiedBanner by remember { mutableStateOf(false) }
+    var isFocused by remember { mutableStateOf(false) }
+    val searchIconTint by animateColorAsState(
+        targetValue = if (isFocused) palette.accent else palette.textSecondary.copy(alpha = 0.85f),
+        animationSpec = tween(durationMillis = 180),
+        label = "search_icon_tint",
+    )
+    val focusBorderColor by animateColorAsState(
+        targetValue = if (isFocused) {
+            palette.accent.copy(alpha = if (isUltra) 0.58f else 0.42f)
+        } else {
+            androidx.compose.ui.graphics.Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "search_focus_border",
+    )
 
     val commandResult by remember(smartEnabled) {
         derivedStateOf { CommandBarEngine.evaluate(query, smartEnabled = smartEnabled) }
@@ -158,7 +175,6 @@ fun QuickSearchBar(
                     CommandActionType.BLACKOUT_SCREEN -> Icons.Rounded.DarkMode
                     CommandActionType.PRIVACY_BLIND -> Icons.Rounded.VisibilityOff
                     CommandActionType.TOGGLE_GUEST_SHIELD -> Icons.Rounded.Shield
-                    CommandActionType.OPEN_CONTROL_CENTER -> Icons.Rounded.Tune
                     CommandActionType.OPEN_WIFI_SETTINGS -> Icons.Rounded.Wifi
                     CommandActionType.OPEN_BLUETOOTH_SETTINGS -> Icons.Rounded.Bluetooth
                     CommandActionType.WIPE_CLIPBOARD -> Icons.Rounded.CleaningServices
@@ -222,13 +238,18 @@ fun QuickSearchBar(
                     alpha = if (isUltra) 0.56f else 0.78f,
                     borderWidth = 0.65.dp,
                 )
+                .border(
+                    width = if (isFocused) 1.dp else 0.dp,
+                    color = focusBorderColor,
+                    shape = shape,
+                )
                 .padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = "Search",
-                tint = palette.textSecondary.copy(alpha = 0.85f),
+                tint = searchIconTint,
                 modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -280,6 +301,7 @@ fun QuickSearchBar(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
                         .testTag("quick_search_input"),
                 )
             }

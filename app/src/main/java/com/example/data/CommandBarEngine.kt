@@ -11,7 +11,6 @@ enum class CommandActionType {
     BLACKOUT_SCREEN,
     PRIVACY_BLIND,
     TOGGLE_GUEST_SHIELD,
-    OPEN_CONTROL_CENTER,
     OPEN_WIFI_SETTINGS,
     OPEN_BLUETOOTH_SETTINGS,
     WIPE_CLIPBOARD,
@@ -111,11 +110,6 @@ object CommandBarEngine {
                 CommandActionType.OPEN_BLUETOOTH_SETTINGS,
                 "Bluetooth Settings",
                 "Manage paired devices",
-            )
-            "control", "phantom", "phantom control" -> return CommandResult.QuickAction(
-                CommandActionType.OPEN_CONTROL_CENTER,
-                "Phantom Control",
-                "Open launcher settings",
             )
         }
 

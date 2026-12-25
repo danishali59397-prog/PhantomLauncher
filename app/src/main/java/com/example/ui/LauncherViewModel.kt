@@ -1071,7 +1071,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             CommandActionType.BLACKOUT_SCREEN -> activateBlackoutCurtain()
             CommandActionType.PRIVACY_BLIND -> togglePrivacyBlind()
             CommandActionType.TOGGLE_GUEST_SHIELD -> onGuestShieldToggleClicked()
-            CommandActionType.OPEN_CONTROL_CENTER -> navigateTo(OverlayScreen.CONTROL_CENTER)
             CommandActionType.WIPE_CLIPBOARD -> wipeClipboardNow()
             CommandActionType.OPEN_WIFI_SETTINGS -> {
                 runCatching {
