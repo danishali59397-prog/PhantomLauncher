@@ -249,34 +249,36 @@ fun ClockWidget(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (showClockMeta) {
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(palette.surface.copy(alpha = 0.65f))
-                                .border(1.dp, palette.borderSubtle, RoundedCornerShape(99.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
                         ) {
                             Text(
                                 text = dateText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textSecondary,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    letterSpacing = 1.1.sp,
+                                ),
+                                color = palette.textSecondary.copy(alpha = 0.90f),
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "  ·  ",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textMuted,
+                            )
                             Icon(
                                 imageVector = if (isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
                                 contentDescription = "Battery $batteryPct percent",
-                                tint = palette.accent,
+                                tint = palette.accent.copy(alpha = 0.90f),
                                 modifier = Modifier.size(13.dp),
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = "$batteryPct%",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
+                                color = palette.textPrimary.copy(alpha = 0.88f),
                             )
                         }
                     }
@@ -285,17 +287,16 @@ fun ClockWidget(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(PhantomAmberDim)
-                                .border(1.dp, PhantomAmber.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
+                                .background(PhantomAmberDim.copy(alpha = 0.85f))
                                 .clickable { onOpenControlCenter() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
                                 contentDescription = "Guest Shield active",
                                 tint = PhantomAmber,
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(11.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(

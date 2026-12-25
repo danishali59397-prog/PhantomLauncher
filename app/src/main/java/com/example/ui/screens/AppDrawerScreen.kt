@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -60,16 +62,9 @@ import com.example.data.IconStyleOption
 import com.example.data.SmartMathParser
 import com.example.ui.components.AppTile
 import com.example.ui.components.QuickSearchBar
+import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
-import com.example.ui.theme.PhantomBg
-import com.example.ui.theme.PhantomBorder
-import com.example.ui.theme.PhantomBorderSubtle
-import com.example.ui.theme.PhantomCyan
-import com.example.ui.theme.PhantomCyanDim
-import com.example.ui.theme.PhantomSurface
-import com.example.ui.theme.PhantomTextMuted
-import com.example.ui.theme.PhantomTextPrimary
-import com.example.ui.theme.PhantomTextSecondary
+import com.example.ui.theme.phantomMinimalCard
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,6 +88,7 @@ fun AppDrawerScreen(
 ) {
     BackHandler { onClose() }
     val palette = LocalPhantomPalette.current
+    val isUltra = LocalIsUltraMode.current
 
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -141,23 +137,24 @@ fun AppDrawerScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "All Apps",
                 style = MaterialTheme.typography.titleLarge,
-                color = PhantomTextPrimary,
+                color = palette.textPrimary,
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = "${filteredApps.size}",
                 style = MaterialTheme.typography.labelMedium,
-                color = PhantomCyan,
+                color = palette.accent,
                 modifier = Modifier
                     .clip(RoundedCornerShape(99.dp))
-                    .background(PhantomCyanDim)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .background(palette.accentDim.copy(alpha = 0.85f))
+                    .border(0.6.dp, palette.accent.copy(alpha = 0.22f), RoundedCornerShape(99.dp))
+                    .padding(horizontal = 9.dp, vertical = 2.dp),
             )
             Spacer(modifier = Modifier.weight(1f))
             IconButton(
@@ -167,7 +164,7 @@ fun AppDrawerScreen(
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = "Back to home",
-                    tint = PhantomTextSecondary,
+                    tint = palette.textSecondary,
                 )
             }
         }
@@ -190,7 +187,7 @@ fun AppDrawerScreen(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Box(modifier = Modifier.fillMaxSize()) {
             if (filteredApps.isEmpty()) {
@@ -201,14 +198,14 @@ fun AppDrawerScreen(
                     Text(
                         text = if (query.isNotBlank()) "No apps match \"$query\"" else "Loading apps…",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = PhantomTextMuted,
+                        color = palette.textMuted,
                     )
                 }
             } else {
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(columns),
-                    contentPadding = PaddingValues(start = 12.dp, end = 24.dp, top = 6.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 28.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
@@ -224,18 +221,17 @@ fun AppDrawerScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(PhantomSurface)
-                                    .border(1.dp, PhantomBorderSubtle, RoundedCornerShape(18.dp))
-                                    .padding(horizontal = 8.dp, vertical = 10.dp)
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    .phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
+                                    .padding(horizontal = 10.dp, vertical = 12.dp)
                                     .testTag("frequent_apps_row"),
                             ) {
                                 Text(
                                     text = "FREQUENT",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = PhantomCyan,
-                                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.accent,
+                                    letterSpacing = 1.2.sp,
+                                    modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -263,8 +259,9 @@ fun AppDrawerScreen(
                             contentType = "divider",
                         ) {
                             HorizontalDivider(
-                                color = PhantomBorderSubtle,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                thickness = 0.5.dp,
+                                color = Color.White.copy(alpha = 0.06f),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             )
                         }
                     }
@@ -286,6 +283,19 @@ fun AppDrawerScreen(
                         )
                     }
                 }
+
+                // Subtle top gradient fade so scrolling icons blend cleanly beneath the search bar
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(18.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(palette.bg, Color.Transparent),
+                            ),
+                        ),
+                )
             }
 
             // Compact, sleek right-edge A–Z Fast Scroll Bar
@@ -297,8 +307,8 @@ fun AppDrawerScreen(
                         .width(16.dp)
                         .padding(end = 2.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(palette.surface.copy(alpha = 0.70f))
-                        .border(0.75.dp, palette.borderSubtle.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
+                        .background(palette.surface.copy(alpha = 0.58f))
+                        .border(0.6.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(99.dp))
                         .onSizeChanged { trackHeightPx = it.height.coerceAtLeast(1) }
                         .pointerInput(alphabet, letterIndexMap) {
                             detectVerticalDragGestures(

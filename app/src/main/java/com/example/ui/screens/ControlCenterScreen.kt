@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.AppEntry
 import com.example.data.AppUpdater
@@ -108,22 +109,14 @@ import com.example.data.SimpleGuides
 import com.example.data.UpdateUiState
 import com.example.ui.components.FeatureGuideDialog
 import com.example.ui.components.FeatureInfoButton
+import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.PhantomAmber
 import com.example.ui.theme.PhantomAmberDim
-import com.example.ui.theme.PhantomBg
-import com.example.ui.theme.PhantomBorder
-import com.example.ui.theme.PhantomBorderSubtle
-import com.example.ui.theme.PhantomCyan
-import com.example.ui.theme.PhantomCyanDim
 import com.example.ui.theme.PhantomEmerald
 import com.example.ui.theme.PhantomEmeraldDim
 import com.example.ui.theme.PhantomIndigo
-import com.example.ui.theme.PhantomSurface
-import com.example.ui.theme.PhantomSurfaceElevated
-import com.example.ui.theme.PhantomTextMuted
-import com.example.ui.theme.PhantomTextPrimary
-import com.example.ui.theme.PhantomTextSecondary
+import com.example.ui.theme.phantomMinimalCard
 import kotlin.math.roundToInt
 
 @Composable
@@ -212,6 +205,7 @@ fun ControlCenterScreen(
 
     val context = LocalContext.current
     val palette = LocalPhantomPalette.current
+    val isUltra = LocalIsUltraMode.current
     var activeGuide by remember { mutableStateOf<FeatureGuide?>(null) }
     var showRealPinDialog by remember { mutableStateOf(false) }
     var showDecoyPinDialog by remember { mutableStateOf(false) }
@@ -239,24 +233,33 @@ fun ControlCenterScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.accentDim.copy(alpha = 0.8f))
+                        .border(0.6.dp, palette.accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Phantom Control",
                         style = MaterialTheme.typography.titleLarge,
-                        color = PhantomTextPrimary,
+                        color = palette.textPrimary,
                     )
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME} • ${permissions.coreGrantedCount}/4 main steps ready",
+                        text = "v${BuildConfig.VERSION_NAME}  ·  ${permissions.coreGrantedCount}/4 main steps ready",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (permissions.coreGrantedCount == 4) PhantomEmerald else PhantomAmber,
                     )
@@ -268,7 +271,7 @@ fun ControlCenterScreen(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close settings",
-                        tint = PhantomTextSecondary,
+                        tint = palette.textSecondary,
                     )
                 }
             }
@@ -286,26 +289,26 @@ fun ControlCenterScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(PhantomCyanDim)
-                            .border(1.dp, PhantomCyan.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(palette.accentDim.copy(alpha = 0.8f))
+                            .border(0.6.dp, palette.accent.copy(alpha = 0.38f), RoundedCornerShape(22.dp))
                             .clickable { onDownloadAndInstallUpdate() }
-                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                             .testTag("update_available_banner"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SystemUpdate,
                             contentDescription = null,
-                            tint = PhantomCyan,
+                            tint = palette.accent,
                             modifier = Modifier.size(22.dp),
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Update Available (v${updateState.latestVersion})",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PhantomCyan,
+                                color = palette.accent,
                             )
                             Text(
                                 text = if (updateState.isDownloading) {
@@ -314,13 +317,13 @@ fun ControlCenterScreen(
                                     "Tap to download and update safely"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PhantomTextPrimary,
+                                color = palette.textPrimary,
                             )
                         }
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = "Download update",
-                            tint = PhantomCyan,
+                            tint = palette.accent,
                         )
                     }
                 }
@@ -334,15 +337,18 @@ fun ControlCenterScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (guestActive) PhantomAmberDim else PhantomSurface)
-                            .border(
-                                width = 1.dp,
-                                color = if (guestActive) PhantomAmber.copy(alpha = 0.55f) else PhantomBorder,
-                                shape = RoundedCornerShape(20.dp),
+                            .then(
+                                if (guestActive) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(PhantomAmberDim.copy(alpha = 0.9f))
+                                        .border(0.65.dp, PhantomAmber.copy(alpha = 0.40f), RoundedCornerShape(22.dp))
+                                } else {
+                                    Modifier.phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
+                                },
                             )
                             .clickable { onToggleGuestShield() }
-                            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 14.dp)
+                            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 16.dp)
                             .testTag("guest_shield_card"),
                     ) {
                         Row(
@@ -353,20 +359,20 @@ fun ControlCenterScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
                                 contentDescription = null,
-                                tint = if (guestActive) PhantomAmber else PhantomCyan,
-                                modifier = Modifier.size(24.dp),
+                                tint = if (guestActive) PhantomAmber else palette.accent,
+                                modifier = Modifier.size(22.dp),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(99.dp))
-                                        .background(if (guestActive) PhantomAmber else PhantomCyanDim)
+                                        .background(if (guestActive) PhantomAmber else palette.accentDim)
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
                                     Text(
                                         text = if (guestActive) "ON" else "OFF",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (guestActive) PhantomBg else PhantomCyan,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (guestActive) palette.bg else palette.accent,
                                     )
                                 }
                                 FeatureInfoButton(
@@ -375,16 +381,16 @@ fun ControlCenterScreen(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Guest Shield",
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (guestActive) PhantomAmber else PhantomTextPrimary,
+                            color = if (guestActive) PhantomAmber else palette.textPrimary,
                         )
                         Text(
                             text = if (guestActive) "PIN to bring back" else "${settings.guestShieldCount} apps picked",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PhantomTextSecondary,
+                            color = palette.textSecondary,
                             maxLines = 1,
                         )
                     }
@@ -392,11 +398,9 @@ fun ControlCenterScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(PhantomSurface)
-                            .border(1.dp, PhantomBorder, RoundedCornerShape(20.dp))
+                            .phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
                             .clickable { onActivateBlackoutCurtain() }
-                            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 14.dp)
+                            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 16.dp)
                             .testTag("blackout_curtain_tile"),
                     ) {
                         Row(
@@ -408,19 +412,19 @@ fun ControlCenterScreen(
                                 imageVector = Icons.Rounded.DarkMode,
                                 contentDescription = null,
                                 tint = PhantomIndigo,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(99.dp))
-                                        .background(PhantomSurfaceElevated)
+                                        .background(palette.surfaceElevated)
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
                                     Text(
                                         text = "TAP",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = PhantomTextSecondary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary,
                                     )
                                 }
                                 FeatureInfoButton(
@@ -429,16 +433,16 @@ fun ControlCenterScreen(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Blackout",
                             style = MaterialTheme.typography.titleMedium,
-                            color = PhantomTextPrimary,
+                            color = palette.textPrimary,
                         )
                         Text(
                             text = "3-tap to wake",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PhantomTextSecondary,
+                            color = palette.textSecondary,
                             maxLines = 1,
                         )
                     }
@@ -454,7 +458,7 @@ fun ControlCenterScreen(
                         testTag = "perm_default_launcher",
                         onClick = onRequestDefaultLauncher,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     PermissionWizardRow(
                         icon = Icons.Rounded.Security,
                         title = "Turn On Lock Protection",
@@ -463,7 +467,7 @@ fun ControlCenterScreen(
                         testTag = "perm_accessibility",
                         onClick = onRequestAccessibility,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     PermissionWizardRow(
                         icon = Icons.Rounded.Layers,
                         title = "Show Lock Screen on Apps",
@@ -472,7 +476,7 @@ fun ControlCenterScreen(
                         testTag = "perm_overlay",
                         onClick = onRequestOverlay,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     PermissionWizardRow(
                         icon = Icons.Rounded.BatteryChargingFull,
                         title = "Keep Running in Background",
@@ -481,7 +485,7 @@ fun ControlCenterScreen(
                         testTag = "perm_battery",
                         onClick = onRequestBattery,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     PermissionWizardRow(
                         icon = Icons.Rounded.NotificationsActive,
                         title = "Hide App Notifications",
@@ -490,7 +494,7 @@ fun ControlCenterScreen(
                         testTag = "perm_notification_access",
                         onClick = onRequestNotificationAccess,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     PermissionWizardRow(
                         icon = Icons.Rounded.CameraAlt,
                         title = "Camera (Intruder Selfie)",
@@ -517,7 +521,7 @@ fun ControlCenterScreen(
                     Text(
                         text = "Tip: If Android blocks a switch, tap 3 dots (⋮) in App Info → Allow restricted settings.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = PhantomTextMuted,
+                        color = palette.textMuted,
                     )
                 }
 
@@ -525,29 +529,35 @@ fun ControlCenterScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(PhantomSurface)
-                        .border(1.dp, PhantomBorder, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Cached,
-                        contentDescription = null,
-                        tint = PhantomEmerald,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PhantomEmeraldDim),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cached,
+                            contentDescription = null,
+                            tint = PhantomEmerald,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Icon Cache: ${iconCacheSizeKb} KB",
                             style = MaterialTheme.typography.titleMedium,
-                            color = PhantomTextPrimary,
+                            color = palette.textPrimary,
                         )
                         Text(
                             text = "Fast storage mode for 4GB RAM phones",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PhantomTextSecondary,
+                            color = palette.textSecondary,
                         )
                     }
                     TextButton(
@@ -655,7 +665,7 @@ fun ControlCenterScreen(
                         testTag = "manage_locked_apps_btn",
                         onClick = { showLockedAppsPicker = true },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.VisibilityOff,
                         title = "Hidden, Guest & Disguised Apps",
@@ -665,7 +675,7 @@ fun ControlCenterScreen(
                         testTag = "manage_stealth_apps_btn",
                         onClick = { showStealthAppsManager = true },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.WarningAmber,
                         title = "Fake Crash Lock",
@@ -677,7 +687,7 @@ fun ControlCenterScreen(
                         testTag = "toggle_fake_crash",
                         onCheckedChange = onSetFakeCrashMode,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.LockClock,
                         title = "Re-Lock Timer",
@@ -704,13 +714,13 @@ fun ControlCenterScreen(
                             "Turn on Notification Access in Setup first"
                         },
                         checked = settings.notificationCloakEnabled,
-                        accent = PhantomCyan,
+                        accent = palette.accent,
                         guide = SimpleGuides.HIDE_NOTIFICATIONS,
                         onShowGuide = { activeGuide = it },
                         testTag = "toggle_notif_cloak",
                         onCheckedChange = onSetNotificationCloakEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.NotificationsActive,
                         title = "What Should People See?",
@@ -729,13 +739,13 @@ fun ControlCenterScreen(
                         title = "Shake to Lock",
                         subtitle = "Shake twice to lock fast (safe in your pocket)",
                         checked = settings.panicShakeEnabled,
-                        accent = PhantomCyan,
+                        accent = palette.accent,
                         guide = SimpleGuides.SHAKE_TO_LOCK,
                         onShowGuide = { activeGuide = it },
                         testTag = "toggle_panic_shake",
                         onCheckedChange = onSetPanicShakeEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.ScreenRotation,
                         title = "Flip Face-Down to Lock",
@@ -747,17 +757,17 @@ fun ControlCenterScreen(
                         testTag = "toggle_flip_to_lock",
                         onCheckedChange = onSetFlipToLockEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.PhoneAndroid,
                         title = "Close App Before Locking",
                         subtitle = "Jumps to Home screen first, then locks",
                         checked = settings.panicExitAppFirst,
-                        accent = PhantomCyan,
+                        accent = palette.accent,
                         testTag = "toggle_panic_exit_first",
                         onCheckedChange = onSetPanicExitFirst,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) {
                         val currentStep = when (settings.panicSensitivity) {
                             PanicSensitivity.LOW -> 0f
@@ -773,12 +783,12 @@ fun ControlCenterScreen(
                             Text(
                                 text = "Shake Strength",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PhantomTextPrimary,
+                                color = palette.textPrimary,
                             )
                             Text(
                                 text = settings.panicSensitivity.label.uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = PhantomCyan,
+                                color = palette.accent,
                             )
                         }
                         Slider(
@@ -795,9 +805,9 @@ fun ControlCenterScreen(
                             valueRange = 0f..2f,
                             steps = 1,
                             colors = SliderDefaults.colors(
-                                thumbColor = PhantomCyan,
-                                activeTrackColor = PhantomCyan,
-                                inactiveTrackColor = PhantomSurfaceElevated,
+                                thumbColor = palette.accent,
+                                activeTrackColor = palette.accent,
+                                inactiveTrackColor = palette.surfaceElevated,
                             ),
                             modifier = Modifier.testTag("panic_sensitivity_slider"),
                         )
@@ -805,12 +815,12 @@ fun ControlCenterScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Hard", style = MaterialTheme.typography.labelSmall, color = PhantomTextMuted)
-                            Text("Normal", style = MaterialTheme.typography.labelSmall, color = PhantomTextMuted)
-                            Text("Light", style = MaterialTheme.typography.labelSmall, color = PhantomTextMuted)
+                            Text("Hard", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+                            Text("Normal", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+                            Text("Light", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
                         }
                     }
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     Box(modifier = Modifier.padding(top = 10.dp)) {
                         OutlinedButton(
                             onClick = onTestPanicAction,
@@ -819,7 +829,7 @@ fun ControlCenterScreen(
                                 .height(48.dp)
                                 .testTag("test_panic_btn"),
                         ) {
-                            Text("Try Lock Now", color = PhantomCyan)
+                            Text("Try Lock Now", color = palette.accent)
                         }
                     }
                 }
@@ -835,13 +845,13 @@ fun ControlCenterScreen(
                         title = "Double-Tap to Lock",
                         subtitle = "Double-tap empty Home space to sleep screen",
                         checked = settings.doubleTapToLockEnabled,
-                        accent = PhantomCyan,
+                        accent = palette.accent,
                         guide = SimpleGuides.HOME_GESTURES,
                         onShowGuide = { activeGuide = it },
                         testTag = "toggle_double_tap_lock",
                         onCheckedChange = onSetDoubleTapToLock,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Swipe,
                         title = "Swipe Left Shortcut",
@@ -849,7 +859,7 @@ fun ControlCenterScreen(
                         testTag = "config_swipe_left",
                         onClick = { gestureDialogSide = "left" },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Swipe,
                         title = "Swipe Right Shortcut",
@@ -870,11 +880,11 @@ fun ControlCenterScreen(
                         title = "Top 5 Most-Used Apps",
                         subtitle = "Shows your favorite apps at top of App Drawer",
                         checked = settings.showFrequentRow,
-                        accent = PhantomCyan,
+                        accent = palette.accent,
                         testTag = "toggle_frequent_row",
                         onCheckedChange = onSetShowFrequentRow,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.VisibilityOff,
                         title = "Hide Home Labels",
@@ -884,21 +894,21 @@ fun ControlCenterScreen(
                         testTag = "toggle_hide_home_labels",
                         onCheckedChange = onSetHideHomeLabels,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ChipOptionRow(
                         title = "Apps Per Row",
                         options = listOf("4 Apps" to 4, "5 Apps" to 5),
                         selectedValue = settings.gridColumns,
                         onSelect = onSetGridColumns,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ChipOptionRow(
                         title = "Icon Shape",
                         options = IconShapeOption.entries.map { it.label to it },
                         selectedValue = settings.iconShape,
                         onSelect = onSetIconShape,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ChipOptionRow(
                         title = "Icon Size",
                         options = IconSizeOption.entries.map { it.label to it },
@@ -918,7 +928,7 @@ fun ControlCenterScreen(
                         testTag = "set_real_pin_btn",
                         onClick = { showRealPinDialog = true },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Lock,
                         title = if (settings.hasDecoyPin) "Change Decoy PIN" else "Set Decoy PIN (Fake Vault)",
@@ -928,7 +938,7 @@ fun ControlCenterScreen(
                         testTag = "set_decoy_pin_btn",
                         onClick = { showDecoyPinDialog = true },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Description,
                         title = "Secret Vault & Notes Guide",
@@ -938,7 +948,7 @@ fun ControlCenterScreen(
                         testTag = "secret_notes_guide_row",
                         onClick = { activeGuide = SimpleGuides.SECRET_NOTES },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Security,
                         title = "Secret Search Code",
@@ -948,7 +958,7 @@ fun ControlCenterScreen(
                         testTag = "edit_secret_code_btn",
                         onClick = { showSecretCodeDialog = true },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.AdminPanelSettings,
                         title = "Anti-Tamper Protection",
@@ -960,7 +970,7 @@ fun ControlCenterScreen(
                         testTag = "toggle_anti_tamper",
                         onCheckedChange = onSetAntiTamperEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.Fingerprint,
                         title = "Use Fingerprint",
@@ -970,7 +980,7 @@ fun ControlCenterScreen(
                         testTag = "toggle_biometric",
                         onCheckedChange = onSetBiometricEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ToggleSettingRow(
                         icon = Icons.Rounded.PhotoCameraFront,
                         title = "Intruder Selfie",
@@ -982,7 +992,7 @@ fun ControlCenterScreen(
                         testTag = "toggle_intruder_trap",
                         onCheckedChange = onSetIntruderTrapEnabled,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.PhotoCameraFront,
                         title = "View Intruder Photos",
@@ -990,7 +1000,7 @@ fun ControlCenterScreen(
                         testTag = "open_security_log_btn",
                         onClick = onOpenSecurityLog,
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.Save,
                         title = "Save Backup File",
@@ -1000,7 +1010,7 @@ fun ControlCenterScreen(
                         testTag = "export_backup_btn",
                         onClick = { backupDialogMode = "export" },
                     )
-                    HorizontalDivider(color = PhantomBorderSubtle)
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
                     ActionSettingRow(
                         icon = Icons.Rounded.UploadFile,
                         title = "Restore Backup File",
@@ -1027,21 +1037,21 @@ fun ControlCenterScreen(
                             Text(
                                 text = "This Version: v${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PhantomTextPrimary,
+                                color = palette.textPrimary,
                             )
                             Text(
                                 text = updateState.statusText
                                     ?: updateState.latestVersion?.let { "Latest found: v$it" }
                                     ?: "Checks quietly every 12 hours when online",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (updateState.isUpdateAvailable) PhantomCyan else PhantomTextSecondary,
+                                color = if (updateState.isUpdateAvailable) palette.accent else palette.textSecondary,
                             )
                         }
                         TextButton(
                             onClick = { showRepoSlugDialog = true },
                             modifier = Modifier.testTag("edit_update_repo_btn"),
                         ) {
-                            Text("Source", color = PhantomTextMuted)
+                            Text("Source", color = palette.textMuted)
                         }
                     }
 
@@ -1050,20 +1060,20 @@ fun ControlCenterScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PhantomSurfaceElevated)
-                                .padding(10.dp),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.surfaceElevated)
+                                .padding(12.dp),
                         ) {
                             Text(
                                 text = "WHAT'S NEW IN v${updateState.latestVersion}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = PhantomCyan,
+                                color = palette.accent,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = updateState.releaseNotes,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PhantomTextSecondary,
+                                color = palette.textSecondary,
                                 maxLines = 6,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1074,8 +1084,8 @@ fun ControlCenterScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         LinearProgressIndicator(
                             progress = { (updateState.downloadProgress / 100f).coerceIn(0f, 1f) },
-                            color = PhantomCyan,
-                            trackColor = PhantomSurfaceElevated,
+                            color = palette.accent,
+                            trackColor = palette.surfaceElevated,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -1098,7 +1108,7 @@ fun ControlCenterScreen(
                         ) {
                             Text(
                                 text = if (updateState.isChecking) "Checking…" else "Check Now",
-                                color = PhantomCyan,
+                                color = palette.accent,
                                 maxLines = 1,
                             )
                         }
@@ -1107,8 +1117,8 @@ fun ControlCenterScreen(
                                 onClick = onDownloadAndInstallUpdate,
                                 enabled = !updateState.isDownloading,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PhantomCyan,
-                                    contentColor = PhantomBg,
+                                    containerColor = palette.accent,
+                                    contentColor = palette.bg,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -1289,25 +1299,26 @@ private fun SectionCard(
     onShowGuide: ((FeatureGuide) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val palette = LocalPhantomPalette.current
+    val isUltra = LocalIsUltraMode.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(PhantomSurface)
-            .border(1.dp, PhantomBorder, RoundedCornerShape(20.dp))
+            .phantomMinimalCard(RoundedCornerShape(22.dp), palette, isUltra)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 4.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = PhantomCyan,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.accent,
+                letterSpacing = 1.1.sp,
             )
             if (headerGuide != null && onShowGuide != null) {
                 FeatureInfoButton(
@@ -1327,11 +1338,12 @@ private fun <T> ChipOptionRow(
     selectedValue: T,
     onSelect: (T) -> Unit,
 ) {
+    val palette = LocalPhantomPalette.current
     Column(modifier = Modifier.padding(vertical = 10.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = PhantomTextPrimary,
+            color = palette.textPrimary,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -1344,12 +1356,12 @@ private fun <T> ChipOptionRow(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) PhantomCyanDim else PhantomSurfaceElevated)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) palette.accentDim.copy(alpha = 0.85f) else palette.surfaceElevated.copy(alpha = 0.72f))
                         .border(
-                            width = 1.dp,
-                            color = if (selected) PhantomCyan else PhantomBorderSubtle,
-                            shape = RoundedCornerShape(10.dp),
+                            width = 0.65.dp,
+                            color = if (selected) palette.accent.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.06f),
+                            shape = RoundedCornerShape(14.dp),
                         )
                         .clickable { onSelect(value) },
                     contentAlignment = Alignment.Center,
@@ -1357,7 +1369,7 @@ private fun <T> ChipOptionRow(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) PhantomCyan else PhantomTextSecondary,
+                        color = if (selected) palette.accent else palette.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1376,15 +1388,16 @@ private fun PermissionWizardRow(
     testTag: String,
     onClick: () -> Unit,
 ) {
+    val palette = LocalPhantomPalette.current
     val badgeBg = when {
         granted -> PhantomEmeraldDim
         required -> PhantomAmberDim
-        else -> PhantomSurfaceElevated
+        else -> palette.surfaceElevated
     }
     val badgeColor = when {
         granted -> PhantomEmerald
         required -> PhantomAmber
-        else -> PhantomTextSecondary
+        else -> palette.textSecondary
     }
     val badgeText = when {
         granted -> "DONE"
@@ -1395,23 +1408,31 @@ private fun PermissionWizardRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 2.dp)
+            .padding(vertical = 10.dp, horizontal = 2.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (granted) Icons.Rounded.CheckCircle else icon,
-            contentDescription = null,
-            tint = if (granted) PhantomEmerald else PhantomTextSecondary,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (granted) PhantomEmeraldDim.copy(alpha = 0.7f) else palette.surfaceElevated.copy(alpha = 0.8f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (granted) Icons.Rounded.CheckCircle else icon,
+                contentDescription = null,
+                tint = if (granted) PhantomEmerald else palette.textSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
-            color = PhantomTextPrimary,
+            color = palette.textPrimary,
             modifier = Modifier.weight(1f),
         )
         Box(
@@ -1422,7 +1443,7 @@ private fun PermissionWizardRow(
         ) {
             Text(
                 text = badgeText,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = badgeColor,
             )
         }
@@ -1441,29 +1462,38 @@ private fun ToggleSettingRow(
     testTag: String,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val palette = LocalPhantomPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(accent.copy(alpha = if (checked) 0.16f else 0.08f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = PhantomTextPrimary,
+                color = palette.textPrimary,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = PhantomTextSecondary,
+                color = palette.textSecondary,
             )
         }
         if (guide != null && onShowGuide != null) {
@@ -1475,10 +1505,11 @@ private fun ToggleSettingRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = PhantomBg,
+                checkedThumbColor = palette.bg,
                 checkedTrackColor = accent,
-                uncheckedThumbColor = PhantomTextSecondary,
-                uncheckedTrackColor = PhantomSurfaceElevated,
+                uncheckedThumbColor = palette.textSecondary,
+                uncheckedTrackColor = palette.surfaceElevated,
+                uncheckedBorderColor = Color.White.copy(alpha = 0.08f),
             ),
             modifier = Modifier.testTag(testTag),
         )
@@ -1495,32 +1526,41 @@ private fun ActionSettingRow(
     testTag: String,
     onClick: () -> Unit,
 ) {
+    val palette = LocalPhantomPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 2.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = PhantomTextSecondary,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.surfaceElevated.copy(alpha = 0.85f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.textSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = PhantomTextPrimary,
+                color = palette.textPrimary,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = PhantomTextSecondary,
+                color = palette.textSecondary,
             )
         }
         if (guide != null && onShowGuide != null) {
@@ -1529,7 +1569,7 @@ private fun ActionSettingRow(
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = PhantomTextMuted,
+            tint = palette.textMuted,
         )
     }
 }

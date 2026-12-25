@@ -155,7 +155,8 @@ class MainActivity : FragmentActivity() {
                             when (screen) {
                                 OverlayScreen.HOME -> {
                                     HomeScreen(
-                                        homeFavorites = state.homeFavorites,
+                                        homePages = state.homePages,
+                                        activeHomePage = state.activeHomePage,
                                         dockApps = state.dockApps,
                                         visibleApps = state.visibleApps,
                                         secretCode = state.settings.secretCode,
@@ -174,6 +175,7 @@ class MainActivity : FragmentActivity() {
                                         onLongPressApp = viewModel::selectAppForContextMenu,
                                         onOpenDrawer = { viewModel.navigateTo(OverlayScreen.DRAWER) },
                                         onOpenControlCenter = { viewModel.navigateTo(OverlayScreen.CONTROL_CENTER) },
+                                        onActivePageChanged = viewModel::setActiveHomePage,
                                         onSwipeLeft = viewModel::handleSwipeLeftHome,
                                         onSwipeRight = viewModel::handleSwipeRightHome,
                                         onDoubleTapEmpty = viewModel::handleDoubleTapEmptySpace,
@@ -447,12 +449,18 @@ class MainActivity : FragmentActivity() {
 
                         // Clean, safe long-press App Menu (no stealth controls exposed)
                         state.selectedApp?.let { appEntry ->
+                            val currentIdx = state.homePages.indexOfFirst { page ->
+                                page.any { it.packageName == appEntry.packageName }
+                            }.coerceAtLeast(0)
                             AppContextBottomSheet(
                                 appEntry = appEntry,
                                 iconCache = viewModel.iconCache,
+                                pageCount = state.homePages.size,
+                                currentPageIndex = currentIdx,
                                 onDismiss = { viewModel.selectAppForContextMenu(null) },
                                 onToggleFavorite = viewModel::toggleHomeFavorite,
                                 onMoveFavorite = viewModel::moveFavorite,
+                                onMoveToPage = viewModel::moveFavoriteToPage,
                                 onOpenAppInfo = viewModel::openAppInfo,
                                 onShareApk = viewModel::shareAppApk,
                             )

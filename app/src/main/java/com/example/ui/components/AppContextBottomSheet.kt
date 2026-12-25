@@ -53,9 +53,12 @@ import com.example.ui.theme.LocalPhantomPalette
 fun AppContextBottomSheet(
     appEntry: AppEntry,
     iconCache: IconCacheManager,
+    pageCount: Int = 2,
+    currentPageIndex: Int = 0,
     onDismiss: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
+    onMoveToPage: (String, Int) -> Unit = { _, _ -> },
     onOpenAppInfo: (String) -> Unit,
     onShareApk: (AppEntry) -> Unit,
 ) {
@@ -153,6 +156,69 @@ fun AppContextBottomSheet(
                         Text("Move Right →", color = palette.accent)
                     }
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Page",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textMuted,
+                        modifier = Modifier.padding(end = 4.dp),
+                    )
+                    val safeCount = pageCount.coerceAtLeast(2)
+                    repeat(safeCount) { idx ->
+                        val selected = idx == currentPageIndex
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) palette.accentDim else palette.surfaceElevated)
+                                .border(
+                                    width = 0.65.dp,
+                                    color = if (selected) palette.accent else Color.White.copy(alpha = 0.08f),
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .clickable { onMoveToPage(appEntry.packageName, idx) }
+                                .testTag("ctx_move_page_$idx"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "P${idx + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) palette.accent else palette.textSecondary,
+                            )
+                        }
+                    }
+                    if (safeCount < com.example.data.PreferencesRepository.MAX_HOME_PAGES) {
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .width(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.surfaceElevated)
+                                .border(
+                                    width = 0.65.dp,
+                                    color = Color.White.copy(alpha = 0.10f),
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .clickable { onMoveToPage(appEntry.packageName, safeCount) }
+                                .testTag("ctx_move_page_new"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.accent,
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             // 2. App Info
@@ -201,8 +267,8 @@ private fun CleanContextActionRow(
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(palette.surfaceElevated)
-                .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp)),
+                .background(palette.surfaceElevated.copy(alpha = 0.85f))
+                .border(0.6.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

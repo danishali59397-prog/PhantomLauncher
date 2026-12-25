@@ -310,6 +310,8 @@ data class LauncherUiState(
     val visibleApps: List<AppEntry> = emptyList(),
     val frequentApps: List<AppEntry> = emptyList(),
     val homeFavorites: List<AppEntry> = emptyList(),
+    val homePages: List<List<AppEntry>> = listOf(emptyList(), emptyList()),
+    val activeHomePage: Int = 0,
     val dockApps: List<AppEntry> = emptyList(),
     val hiddenApps: List<AppEntry> = emptyList(),
     val allInstalledApps: List<AppEntry> = emptyList(),

@@ -29,6 +29,7 @@ data class StoredLauncherData(
     val guestShieldPackages: Set<String> = emptySet(),
     val dockPackages: List<String> = emptyList(),
     val favoritePackages: List<String> = emptyList(),
+    val homePages: List<List<String>> = listOf(emptyList(), emptyList()),
     val customOverrides: Map<String, CustomAppOverride> = emptyMap(),
     val realPinHash: String? = null,
     val realPinSalt: String? = null,
@@ -138,12 +139,15 @@ class PreferencesRepository(private val context: Context) {
 
     companion object {
         private const val MAX_INTRUDER_LOGS = 20
+        const val DEFAULT_HOME_PAGES = 2
+        const val MAX_HOME_PAGES = 6
 
         private val KEY_HIDDEN = stringSetPreferencesKey("hidden_pkgs")
         private val KEY_LOCKED = stringSetPreferencesKey("locked_pkgs")
         private val KEY_GUEST = stringSetPreferencesKey("guest_pkgs")
         private val KEY_DOCK_JSON = stringPreferencesKey("dock_pkgs_json")
         private val KEY_FAV_JSON = stringPreferencesKey("fav_pkgs_json")
+        private val KEY_HOME_PAGES_JSON = stringPreferencesKey("v5_home_pages_json")
         private val KEY_OVERRIDES_JSON = stringPreferencesKey("custom_overrides_json")
         private val KEY_REAL_PIN_HASH = stringPreferencesKey("real_pin_hash")
         private val KEY_REAL_PIN_SALT = stringPreferencesKey("real_pin_salt")
@@ -224,12 +228,19 @@ class PreferencesRepository(private val context: Context) {
     suspend fun getSnapshot(): StoredLauncherData = dataFlow.first()
 
     private fun mapPreferences(prefs: Preferences): StoredLauncherData {
+        val legacyFavs = decodeStringList(prefs[KEY_FAV_JSON])
+        val resolvedPages = normalizeHomePages(
+            decodeHomePages(prefs[KEY_HOME_PAGES_JSON]).ifEmpty {
+                listOf(legacyFavs, emptyList())
+            },
+        )
         return StoredLauncherData(
             hiddenPackages = prefs[KEY_HIDDEN] ?: emptySet(),
             lockedPackages = prefs[KEY_LOCKED] ?: emptySet(),
             guestShieldPackages = prefs[KEY_GUEST] ?: emptySet(),
             dockPackages = decodeStringList(prefs[KEY_DOCK_JSON]),
-            favoritePackages = decodeStringList(prefs[KEY_FAV_JSON]),
+            favoritePackages = resolvedPages.flatten().distinct(),
+            homePages = resolvedPages,
             customOverrides = decodeOverrides(prefs[KEY_OVERRIDES_JSON]),
             realPinHash = prefs[KEY_REAL_PIN_HASH],
             realPinSalt = prefs[KEY_REAL_PIN_SALT],
@@ -505,14 +516,29 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun moveFavorite(packageName: String, delta: Int) {
         context.phantomDataStore.edit { prefs ->
-            val list = decodeStringList(prefs[KEY_FAV_JSON]).toMutableList()
+            val pages = readNormalizedPages(prefs).map { it.toMutableList() }.toMutableList()
+            val pageIdx = pages.indexOfFirst { packageName in it }
+            if (pageIdx < 0) return@edit
+            val list = pages[pageIdx]
             val idx = list.indexOf(packageName)
-            if (idx < 0) return@edit
             val target = (idx + delta).coerceIn(0, list.lastIndex)
             if (target == idx) return@edit
             val item = list.removeAt(idx)
             list.add(target, item)
-            prefs[KEY_FAV_JSON] = encodeStringList(list)
+            writeHomePages(prefs, pages)
+        }
+    }
+
+    suspend fun moveFavoriteToPage(packageName: String, targetPage: Int) {
+        context.phantomDataStore.edit { prefs ->
+            val pages = readNormalizedPages(prefs).map { it.toMutableList() }.toMutableList()
+            val safeTarget = targetPage.coerceIn(0, MAX_HOME_PAGES - 1)
+            pages.forEach { it.remove(packageName) }
+            while (pages.size <= safeTarget) pages.add(mutableListOf())
+            if (packageName !in pages[safeTarget]) {
+                pages[safeTarget].add(packageName)
+            }
+            writeHomePages(prefs, pages)
         }
     }
 
@@ -592,23 +618,27 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun toggleFavoritePackage(packageName: String) {
+    suspend fun toggleFavoritePackage(packageName: String, targetPage: Int = 0) {
         context.phantomDataStore.edit { prefs ->
-            val current = decodeStringList(prefs[KEY_FAV_JSON]).toMutableList()
-            if (current.contains(packageName)) {
-                current.remove(packageName)
+            val pages = readNormalizedPages(prefs).map { it.toMutableList() }.toMutableList()
+            val existingPage = pages.indexOfFirst { packageName in it }
+            if (existingPage >= 0) {
+                pages[existingPage].remove(packageName)
             } else {
-                if (current.size >= 15) current.removeAt(0)
-                current.add(packageName)
+                val safeTarget = targetPage.coerceIn(0, MAX_HOME_PAGES - 1)
+                while (pages.size <= safeTarget) pages.add(mutableListOf())
+                pages[safeTarget].add(packageName)
             }
-            prefs[KEY_FAV_JSON] = encodeStringList(current)
+            writeHomePages(prefs, pages)
         }
     }
 
     suspend fun setFavoritesDefaultsIfEmpty(packages: List<String>) {
         context.phantomDataStore.edit { prefs ->
-            if (decodeStringList(prefs[KEY_FAV_JSON]).isEmpty() && packages.isNotEmpty()) {
-                prefs[KEY_FAV_JSON] = encodeStringList(packages.take(8))
+            val existing = readNormalizedPages(prefs)
+            if (existing.all { it.isEmpty() } && packages.isNotEmpty()) {
+                val seeded = listOf(packages.take(8), emptyList())
+                writeHomePages(prefs, seeded)
             }
         }
     }
@@ -619,7 +649,8 @@ class PreferencesRepository(private val context: Context) {
             prefs[KEY_LOCKED] = (prefs[KEY_LOCKED] ?: emptySet()) - packageName
             prefs[KEY_GUEST] = (prefs[KEY_GUEST] ?: emptySet()) - packageName
             prefs[KEY_DOCK_JSON] = encodeStringList(decodeStringList(prefs[KEY_DOCK_JSON]) - packageName)
-            prefs[KEY_FAV_JSON] = encodeStringList(decodeStringList(prefs[KEY_FAV_JSON]) - packageName)
+            val pages = readNormalizedPages(prefs).map { page -> page.filterNot { it == packageName } }
+            writeHomePages(prefs, pages)
             val overrides = decodeOverrides(prefs[KEY_OVERRIDES_JSON]).toMutableMap()
             overrides.remove(packageName)
             prefs[KEY_OVERRIDES_JSON] = encodeOverrides(overrides)
@@ -813,6 +844,57 @@ class PreferencesRepository(private val context: Context) {
             }
             intruderLogFile.writeText(array.toString())
         }
+    }
+
+    private fun readNormalizedPages(prefs: Preferences): List<List<String>> {
+        val raw = decodeHomePages(prefs[KEY_HOME_PAGES_JSON]).ifEmpty {
+            listOf(decodeStringList(prefs[KEY_FAV_JSON]), emptyList())
+        }
+        return normalizeHomePages(raw)
+    }
+
+    private fun writeHomePages(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        pages: List<List<String>>,
+    ) {
+        val normalized = normalizeHomePages(pages)
+        prefs[KEY_HOME_PAGES_JSON] = encodeHomePages(normalized)
+        prefs[KEY_FAV_JSON] = encodeStringList(normalized.flatten().distinct())
+    }
+
+    private fun normalizeHomePages(raw: List<List<String>>): List<List<String>> {
+        val seen = HashSet<String>()
+        val cleaned = raw.take(MAX_HOME_PAGES).map { page ->
+            page.filter { it.isNotBlank() && seen.add(it) }
+        }.toMutableList()
+        while (cleaned.size > DEFAULT_HOME_PAGES && cleaned.last().isEmpty()) {
+            cleaned.removeAt(cleaned.lastIndex)
+        }
+        while (cleaned.size < DEFAULT_HOME_PAGES) {
+            cleaned.add(emptyList())
+        }
+        return cleaned
+    }
+
+    private fun decodeHomePages(json: String?): List<List<String>> {
+        if (json.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val outer = JSONArray(json)
+            List(outer.length()) { i ->
+                val inner = outer.optJSONArray(i) ?: return@List emptyList()
+                List(inner.length()) { j -> inner.optString(j) }.filter { it.isNotBlank() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeHomePages(pages: List<List<String>>): String {
+        val outer = JSONArray()
+        pages.forEach { page ->
+            val inner = JSONArray()
+            page.forEach { inner.put(it) }
+            outer.put(inner)
+        }
+        return outer.toString()
     }
 
     private fun decodeStringList(json: String?): List<String> {

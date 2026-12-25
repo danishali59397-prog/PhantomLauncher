@@ -57,7 +57,9 @@ import com.example.PhantomApp
 import com.example.data.CommandActionType
 import com.example.data.CommandBarEngine
 import com.example.data.CommandResult
+import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
+import com.example.ui.theme.phantomGlassSurface
 
 /**
  * Isolated Smart Command Search Bar (v5.0):
@@ -82,6 +84,7 @@ fun QuickSearchBar(
 ) {
     val context = LocalContext.current
     val palette = LocalPhantomPalette.current
+    val isUltra = LocalIsUltraMode.current
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var copiedBanner by remember { mutableStateOf(false) }
 
@@ -89,7 +92,7 @@ fun QuickSearchBar(
         derivedStateOf { CommandBarEngine.evaluate(query, smartEnabled = smartEnabled) }
     }
 
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(28.dp)
 
     Column(modifier = modifier) {
         when (val result = commandResult) {
@@ -211,18 +214,22 @@ fun QuickSearchBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clip(shape)
-                .background(palette.surface.copy(alpha = 0.90f))
-                .border(1.dp, palette.border, shape)
-                .padding(start = 16.dp, end = 4.dp),
+                .heightIn(min = 50.dp)
+                .phantomGlassSurface(
+                    shape = shape,
+                    palette = palette,
+                    isUltra = isUltra,
+                    alpha = if (isUltra) 0.56f else 0.78f,
+                    borderWidth = 0.65.dp,
+                )
+                .padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = "Search",
-                tint = palette.accent.copy(alpha = 0.85f),
-                modifier = Modifier.size(20.dp),
+                tint = palette.textSecondary.copy(alpha = 0.85f),
+                modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
             Box(

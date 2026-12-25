@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import android.os.SystemClock
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -28,6 +30,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -35,17 +40,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.AppEntry
 import com.example.data.ClockStyleOption
@@ -62,21 +72,22 @@ import com.example.ui.components.StealthTextAppRow
 import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.phantomGlassSurface
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 
 /**
- * Minimalist AMOLED Home screen over live system wallpaper.
- * Gestures (never interfering with app icon taps/long-presses):
- *  - Swipe UP    -> App Drawer
- *  - Swipe LEFT  -> User-configured action (or None)
- *  - Swipe RIGHT -> User-configured action (or None)
- *  - Double-tap empty space -> Lock screen (if enabled)
- *  - Long-press Home Clock  -> Phantom Control Center (also via PhantomLauncher icon in Drawer)
- *  - Type secret code in Search Bar -> Hidden Vault PIN gate (Search Bar ONLY)
+ * Minimalist Pixel / Nothing-inspired Home Screen with smooth Left/Right swipeable pages.
+ * Gestures (never interfering with app icon taps/long-presses or horizontal paging):
+ *  - Swipe LEFT / RIGHT -> Smoothly glide between Home Screen pages (outer edge triggers shortcuts)
+ *  - Swipe UP           -> App Drawer
+ *  - Double-tap empty   -> Lock screen (if enabled)
+ *  - Long-press Clock   -> Phantom Control Center
+ *  - Search Bar code    -> Hidden Vault PIN gate (Search Bar ONLY)
  */
 @Composable
 fun HomeScreen(
-    homeFavorites: List<AppEntry>,
+    homePages: List<List<AppEntry>>,
+    activeHomePage: Int,
     dockApps: List<AppEntry>,
     visibleApps: List<AppEntry>,
     secretCode: String,
@@ -95,6 +106,7 @@ fun HomeScreen(
     onLongPressApp: (AppEntry) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenControlCenter: () -> Unit,
+    onActivePageChanged: (Int) -> Unit,
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
     onDoubleTapEmpty: () -> Unit,
@@ -107,6 +119,32 @@ fun HomeScreen(
     val isUltra = LocalIsUltraMode.current
     val dimAlpha = (wallpaperDimPercent.coerceIn(0, 85) / 100f)
 
+    val pages = remember(homePages) {
+        if (homePages.size >= 2) homePages
+        else if (homePages.size == 1) listOf(homePages[0], emptyList())
+        else listOf(emptyList(), emptyList())
+    }
+
+    val pagerState = rememberPagerState(
+        initialPage = activeHomePage.coerceIn(0, pages.lastIndex),
+        pageCount = { pages.size },
+    )
+
+    // Keep ViewModel aware of active page so Drawer "Add to Home" pins to the page user is viewing
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page -> onActivePageChanged(page) }
+    }
+
+    // Smoothly follow external activeHomePage updates (e.g., "Move to Page 2")
+    LaunchedEffect(activeHomePage, pages.size) {
+        val target = activeHomePage.coerceIn(0, pages.lastIndex)
+        if (target != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+
     var searchQuery by remember { mutableStateOf("") }
     val searchResults by remember(visibleApps, searchQuery) {
         derivedStateOf {
@@ -117,6 +155,12 @@ fun HomeScreen(
     }
 
     val tileIconDp = iconSize.dpValue.dp
+    val cols = gridColumns.coerceIn(4, 5)
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (pagerState.isScrollInProgress) 1f else 0.62f,
+        animationSpec = tween(durationMillis = 180),
+        label = "page_indicator_alpha",
+    )
 
     Box(
         modifier = modifier
@@ -125,14 +169,16 @@ fun HomeScreen(
                 Brush.verticalGradient(
                     colors = listOf(
                         palette.bg.copy(alpha = (dimAlpha + 0.14f).coerceAtMost(0.95f)),
-                        palette.bg.copy(alpha = dimAlpha),
-                        palette.bg.copy(alpha = (dimAlpha + 0.18f).coerceAtMost(0.96f)),
+                        palette.bg.copy(alpha = (dimAlpha * 0.92f).coerceAtLeast(0f)),
+                        palette.bg.copy(alpha = (dimAlpha + 0.22f).coerceAtMost(0.96f)),
                     ),
                 ),
             )
-            // Fast single-finger gesture detector: swipe UP (Drawer), LEFT/RIGHT (shortcuts), double-tap lock
-            .pointerInput(Unit) {
-                val swipeThresholdPx = 95f
+            // Lightweight gesture watcher: Swipe UP (Drawer), double-tap lock, outer-edge horizontal shortcuts.
+            // Never consumes normal horizontal swipes so HorizontalPager glides at locked 60/120fps.
+            .pointerInput(pages.size, pagerState) {
+                val verticalSwipePx = 92f
+                val edgeOverscrollPx = 155f
                 val tapSlopPx = 28f
                 var lastEmptyTapMs = 0L
 
@@ -144,6 +190,7 @@ fun HomeScreen(
                     var anyConsumedByChild = down.isConsumed
                     var lastY = down.position.y
                     var lastX = down.position.x
+                    val pageAtStart = pagerState.currentPage
 
                     do {
                         val event = awaitPointerEvent()
@@ -173,11 +220,14 @@ fun HomeScreen(
                     val absY = abs(totalDragY)
 
                     when {
-                        totalDragY < -swipeThresholdPx && absY > absX * 1.15f -> {
+                        totalDragY < -verticalSwipePx && absY > absX * 1.25f -> {
                             onOpenDrawer()
                         }
-                        absX > swipeThresholdPx && absX > absY * 1.25f -> {
-                            if (totalDragX < 0f) onSwipeLeft() else onSwipeRight()
+                        pageAtStart == 0 && totalDragX > edgeOverscrollPx && absX > absY * 1.5f -> {
+                            onSwipeRight()
+                        }
+                        pageAtStart == pages.lastIndex && totalDragX < -edgeOverscrollPx && absX > absY * 1.5f -> {
+                            onSwipeLeft()
                         }
                         absX < tapSlopPx && absY < tapSlopPx && !anyConsumedByChild -> {
                             val now = SystemClock.elapsedRealtime()
@@ -202,67 +252,113 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            ClockWidget(
-                guestShieldActive = guestShieldActive,
-                clockStyle = clockStyle,
-                showClockMeta = showClockMeta,
-                onOpenControlCenter = onOpenControlCenter,
+            // Smooth Left / Right Swipeable Home Screen Pages
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                key = { idx -> "home_page_$idx" },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-            )
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Customizable Favorite App Grid OR Pure Stealth Text Mode
-            if (homeFavorites.isNotEmpty()) {
-                if (pureStealthTextMode) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        homeFavorites.take(7).forEach { appEntry ->
-                            StealthTextAppRow(
-                                entry = appEntry,
-                                onLaunch = onLaunchApp,
-                                onLongPress = onLongPressApp,
-                            )
-                        }
+                    .weight(1f)
+                    .testTag("home_horizontal_pager"),
+            ) { pageIndex ->
+                val pageApps = pages.getOrElse(pageIndex) { emptyList() }
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (pageIndex == 0) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ClockWidget(
+                            guestShieldActive = guestShieldActive,
+                            clockStyle = clockStyle,
+                            showClockMeta = showClockMeta,
+                            onOpenControlCenter = onOpenControlCenter,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
+                    } else {
+                        Spacer(modifier = Modifier.height(20.dp))
                     }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(gridColumns.coerceIn(4, 5)),
-                        horizontalArrangement = Arrangement.spacedBy(if (gridColumns == 5) 4.dp else 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        userScrollEnabled = false,
-                    ) {
-                        items(
-                            items = homeFavorites,
-                            key = { it.packageName },
-                            contentType = { "app_tile" },
-                        ) { appEntry ->
-                            AppTile(
-                                entry = appEntry,
-                                iconCache = iconCache,
-                                onLaunch = onLaunchApp,
-                                onLongPress = onLongPressApp,
-                                showLabel = !hideHomeLabels,
-                                iconSize = tileIconDp,
-                                iconShape = iconShape,
-                                iconStyle = iconStyle,
-                            )
+
+                    if (pageApps.isNotEmpty()) {
+                        if (pureStealthTextMode && pageIndex == 0) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                pageApps.take(8).forEach { appEntry ->
+                                    StealthTextAppRow(
+                                        entry = appEntry,
+                                        onLaunch = onLaunchApp,
+                                        onLongPress = onLongPressApp,
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(cols),
+                                horizontalArrangement = Arrangement.spacedBy(if (cols == 5) 4.dp else 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                userScrollEnabled = false,
+                            ) {
+                                items(
+                                    items = pageApps,
+                                    key = { it.packageName },
+                                    contentType = { "app_tile" },
+                                ) { appEntry ->
+                                    AppTile(
+                                        entry = appEntry,
+                                        iconCache = iconCache,
+                                        onLaunch = onLaunchApp,
+                                        onLongPress = onLongPressApp,
+                                        showLabel = !hideHomeLabels,
+                                        iconSize = tileIconDp,
+                                        iconShape = iconShape,
+                                        iconStyle = iconStyle,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        // Calm minimalist empty page canvas
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (pageIndex > 0) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                ) {
+                                    Text(
+                                        text = "Page ${pageIndex + 1}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textSecondary.copy(alpha = 0.55f),
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Swipe up to open Apps, then long-press any app to pin it here.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textMuted.copy(alpha = 0.60f),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
             }
 
             // Inline instant search hits right above dock when typing on Home
@@ -272,10 +368,10 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .phantomGlassSurface(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(22.dp),
                             palette = palette,
                             isUltra = isUltra,
-                            alpha = 0.90f,
+                            alpha = if (isUltra) 0.72f else 0.88f,
                         )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
@@ -301,40 +397,83 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Subtle swipe-up drawer affordance
+            // Minimal Page Indicator Dots + whisper-subtle Drawer cue
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable { onOpenDrawer() }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("open_drawer_pill"),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = "Open app drawer",
-                    tint = palette.textSecondary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Apps",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary,
-                )
+                if (pages.size > 1) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .alpha(indicatorAlpha)
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { onOpenDrawer() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("home_page_indicators"),
+                    ) {
+                        repeat(pages.size) { idx ->
+                            val selected = pagerState.currentPage == idx
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (selected) 16.dp else 5.dp,
+                                animationSpec = tween(durationMillis = 180),
+                                label = "dot_width_$idx",
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(dotWidth)
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) palette.accent
+                                        else palette.textMuted.copy(alpha = 0.45f),
+                                    ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Open app drawer",
+                            tint = palette.textSecondary.copy(alpha = 0.72f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { onOpenDrawer() }
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .testTag("open_drawer_pill"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "Open app drawer",
+                            tint = palette.textSecondary.copy(alpha = 0.72f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
 
-            // Bottom Dock (Hidden in Pure Stealth Text Mode for ultra-clean look)
+            // Sleek Bottom Dock (Hidden in Pure Stealth Text Mode for ultra-clean look)
             if (dockApps.isNotEmpty() && !pureStealthTextMode) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .phantomGlassSurface(
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(28.dp),
                             palette = palette,
                             isUltra = isUltra,
+                            alpha = if (isUltra) 0.56f else 0.76f,
+                            borderWidth = 0.65.dp,
                         )
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -352,10 +491,10 @@ fun HomeScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Isolated Smart Command Search Bar
+            // Refined Floating Pill Search Bar (clean spacing above gesture bar)
             QuickSearchBar(
                 secretCode = secretCode,
                 smartEnabled = smartCommandBarEnabled,

@@ -155,6 +155,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         visibleApps = computed.visibleApps,
                         frequentApps = computed.frequentApps,
                         homeFavorites = computed.homeFavorites,
+                        homePages = computed.homePages,
+                        activeHomePage = current.activeHomePage.coerceIn(0, (computed.homePages.size - 1).coerceAtLeast(0)),
                         dockApps = computed.dockApps,
                         hiddenApps = computed.hiddenApps,
                         allInstalledApps = computed.allInstalledApps,
@@ -277,9 +279,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val dock = stored.dockPackages.mapNotNull { pkg ->
             byPackage[pkg]?.takeIf { it.packageName in visibleSet }
         }
-        val favorites = stored.favoritePackages.mapNotNull { pkg ->
-            byPackage[pkg]?.takeIf { it.packageName in visibleSet }
-        }
+        val mappedPages = stored.homePages.map { pagePkgs ->
+            pagePkgs.mapNotNull { pkg ->
+                byPackage[pkg]?.takeIf { it.packageName in visibleSet }
+            }
+        }.ifEmpty { listOf(emptyList(), emptyList()) }
+        val favorites = mappedPages.flatten()
         val hidden = allEntries.filter { it.isHidden }
 
         return LauncherUiState(
@@ -287,6 +292,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             visibleApps = visible,
             frequentApps = frequent,
             homeFavorites = favorites,
+            homePages = mappedPages,
             dockApps = dock,
             hiddenApps = hidden,
             allInstalledApps = allEntries,
@@ -674,9 +680,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setActiveHomePage(pageIndex: Int) {
+        val maxIdx = (_uiState.value.homePages.size - 1).coerceAtLeast(0)
+        val clamped = pageIndex.coerceIn(0, maxIdx)
+        if (_uiState.value.activeHomePage != clamped) {
+            _uiState.update { it.copy(activeHomePage = clamped) }
+        }
+    }
+
     fun toggleHomeFavorite(packageName: String) {
+        val targetPage = _uiState.value.activeHomePage
         viewModelScope.launch {
-            prefsRepo.toggleFavoritePackage(packageName)
+            prefsRepo.toggleFavoritePackage(packageName, targetPage = targetPage)
             _uiState.update { it.copy(selectedApp = null) }
         }
     }
@@ -691,6 +706,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun moveFavorite(packageName: String, delta: Int) {
         viewModelScope.launch {
             prefsRepo.moveFavorite(packageName, delta)
+        }
+    }
+
+    fun moveFavoriteToPage(packageName: String, targetPage: Int) {
+        viewModelScope.launch {
+            prefsRepo.moveFavoriteToPage(packageName, targetPage)
+            _uiState.update {
+                it.copy(
+                    selectedApp = null,
+                    activeHomePage = targetPage.coerceIn(0, com.example.data.PreferencesRepository.MAX_HOME_PAGES - 1),
+                    statusMessage = "Moved to Page ${targetPage + 1}",
+                )
+            }
         }
     }
 

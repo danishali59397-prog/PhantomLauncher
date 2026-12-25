@@ -201,35 +201,49 @@ val LocalPhantomPalette = compositionLocalOf { ObsidianStealthPalette }
 val LocalIsUltraMode = compositionLocalOf { false }
 
 /**
- * Adaptive glass surface:
- *  - Lite mode (<=5GB RAM): Faux-glass translucent fill + 1dp specular top border (0% GPU blur cost).
- *  - Ultra mode (>=6GB RAM): Adds real-time glossy depth & optional subtle backdrop blur on Android 12+.
+ * Adaptive glass surface (Pixel / Nothing-inspired minimalism):
+ *  - Lite mode (<=5GB RAM): Faux-glass translucent fill + whisper-thin hairline border (0% GPU blur cost).
+ *  - Ultra mode (>=6GB RAM): Lighter translucent tint for crisp frosted depth over wallpaper.
  */
 @Composable
 fun Modifier.phantomGlassSurface(
     shape: Shape,
     palette: PhantomPalette = LocalPhantomPalette.current,
     isUltra: Boolean = LocalIsUltraMode.current,
-    alpha: Float = if (isUltra) 0.72f else 0.86f,
-    borderWidth: Dp = 1.dp,
+    alpha: Float = if (isUltra) 0.56f else 0.78f,
+    borderWidth: Dp = 0.65.dp,
 ): Modifier {
     val bgBrush = Brush.verticalGradient(
         colors = listOf(
-            palette.surfaceElevated.copy(alpha = (alpha + 0.06f).coerceAtMost(0.95f)),
+            palette.surfaceElevated.copy(alpha = (alpha + 0.05f).coerceAtMost(0.92f)),
             palette.surface.copy(alpha = alpha),
         ),
     )
     val borderBrush = Brush.verticalGradient(
         colors = listOf(
-            palette.specularTop,
-            palette.border.copy(alpha = 0.55f),
-            palette.borderSubtle.copy(alpha = 0.35f),
+            Color.White.copy(alpha = if (isUltra) 0.14f else 0.10f),
+            Color.White.copy(alpha = 0.04f),
         ),
     )
     return this
         .clip(shape)
         .background(bgBrush)
         .border(borderWidth, borderBrush, shape)
+}
+
+/**
+ * Clean flagship settings card: soft tonal fill + subtle hairline edge, zero harsh neon borders.
+ */
+@Composable
+fun Modifier.phantomMinimalCard(
+    shape: Shape,
+    palette: PhantomPalette = LocalPhantomPalette.current,
+    isUltra: Boolean = LocalIsUltraMode.current,
+): Modifier {
+    return this
+        .clip(shape)
+        .background(palette.surface.copy(alpha = if (isUltra) 0.80f else 0.90f))
+        .border(0.6.dp, Color.White.copy(alpha = 0.07f), shape)
 }
 
 /**
