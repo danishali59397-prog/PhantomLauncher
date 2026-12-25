@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +45,7 @@ import com.example.ui.theme.LocalPhantomPalette
 /**
  * Clean, safe everyday app long-press menu.
  * Zero privacy/stealth controls are exposed here so anyone borrowing the phone
- * sees only normal launcher options: Add/Remove from Home (with reorder), Open as Bubble, App Info, and Share App (APK).
+ * sees only normal launcher options: Add/Remove from Home (with reorder), App Info, and Share App (APK).
  * All Hide, Lock, Guest Shield, and Disguise settings live strictly inside Phantom Control Center.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,11 +53,9 @@ import com.example.ui.theme.LocalPhantomPalette
 fun AppContextBottomSheet(
     appEntry: AppEntry,
     iconCache: IconCacheManager,
-    showOpenAsBubble: Boolean = true,
     onDismiss: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onMoveFavorite: (String, Int) -> Unit,
-    onOpenAsBubble: (AppEntry) -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onShareApk: (AppEntry) -> Unit,
 ) {
@@ -158,19 +155,7 @@ fun AppContextBottomSheet(
                 }
             }
 
-            // 2. Open as Bubble (Floating Bubble / Freeform Window)
-            if (showOpenAsBubble) {
-                CleanContextActionRow(
-                    icon = Icons.Rounded.BubbleChart,
-                    title = "Open as Bubble",
-                    subtitle = "Float as a draggable bubble or freeform window",
-                    accent = palette.accent,
-                    testTag = "ctx_open_bubble",
-                    onClick = { onOpenAsBubble(appEntry) },
-                )
-            }
-
-            // 3. App Info
+            // 2. App Info
             CleanContextActionRow(
                 icon = Icons.Rounded.Info,
                 title = "App Info",
@@ -180,7 +165,7 @@ fun AppContextBottomSheet(
                 onClick = { onOpenAppInfo(appEntry.packageName) },
             )
 
-            // 4. Share App (APK)
+            // 3. Share App (APK)
             CleanContextActionRow(
                 icon = Icons.Rounded.Share,
                 title = "Share App (APK)",

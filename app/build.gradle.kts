@@ -15,8 +15,8 @@ android {
     applicationId = "com.aistudio.phantomlauncher.xvrkqn"
     minSdk = 26
     targetSdk = 37
-    versionCode = 8
-    versionName = "5.0.3"
+    versionCode = 9
+    versionName = "5.0.4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

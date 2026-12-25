@@ -22,17 +22,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BubbleChart
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,13 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.OverlayScreen
 import com.example.service.EdgePanelManager
-import com.example.service.FloatingBubbleOverlayManager
 import com.example.service.PermissionHelper
 import com.example.ui.LauncherViewModel
 import com.example.ui.components.AppContextBottomSheet
@@ -58,7 +48,6 @@ import com.example.ui.screens.DecoyVaultScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.RealVaultScreen
 import com.example.ui.screens.SecurityLogScreen
-import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.PhantomLauncherTheme
 
 class MainActivity : FragmentActivity() {
@@ -70,9 +59,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         if (intent?.getBooleanExtra(EdgePanelManager.EXTRA_ACTIVATE_BLACKOUT, false) == true) {
             viewModel.activateBlackoutCurtain()
-        } else if (intent?.getBooleanExtra(FloatingBubbleOverlayManager.EXTRA_OPEN_DRAWER, false) == true) {
-            viewModel.navigateTo(OverlayScreen.DRAWER)
-            viewModel.postInfoMessage("Long-press any app → Open as Bubble")
         }
 
         setContent {
@@ -464,58 +450,11 @@ class MainActivity : FragmentActivity() {
                             AppContextBottomSheet(
                                 appEntry = appEntry,
                                 iconCache = viewModel.iconCache,
-                                showOpenAsBubble = appEntry.packageName != this@MainActivity.packageName,
                                 onDismiss = { viewModel.selectAppForContextMenu(null) },
                                 onToggleFavorite = viewModel::toggleHomeFavorite,
                                 onMoveFavorite = viewModel::moveFavorite,
-                                onOpenAsBubble = viewModel::openAppAsBubble,
                                 onOpenAppInfo = viewModel::openAppInfo,
                                 onShareApk = viewModel::shareAppApk,
-                            )
-                        }
-
-                        // Gentle 1-tap permission guide when Floating Bubble needs overlay access
-                        state.pendingBubblePermissionApp?.let { pendingApp ->
-                            val palette = LocalPhantomPalette.current
-                            AlertDialog(
-                                onDismissRequest = viewModel::dismissBubblePermissionDialog,
-                                containerColor = palette.surface,
-                                titleContentColor = palette.textPrimary,
-                                textContentColor = palette.textSecondary,
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BubbleChart,
-                                        contentDescription = null,
-                                        tint = palette.accent,
-                                    )
-                                },
-                                title = { Text("Allow Floating Bubbles") },
-                                text = {
-                                    Text(
-                                        "To float ${pendingApp.displayLabel} on the edge of your screen, " +
-                                            "please turn on \"Display over other apps\" for PhantomLauncher.",
-                                    )
-                                },
-                                confirmButton = {
-                                    Button(
-                                        onClick = viewModel::confirmEnableBubbleOverlay,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = palette.accent,
-                                            contentColor = palette.bg,
-                                        ),
-                                        modifier = Modifier.testTag("bubble_permission_enable_button"),
-                                    ) {
-                                        Text("Enable")
-                                    }
-                                },
-                                dismissButton = {
-                                    TextButton(
-                                        onClick = viewModel::dismissBubblePermissionDialog,
-                                        modifier = Modifier.testTag("bubble_permission_cancel_button"),
-                                    ) {
-                                        Text("Not now", color = palette.textSecondary)
-                                    }
-                                },
                             )
                         }
 
@@ -545,9 +484,6 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EdgePanelManager.EXTRA_ACTIVATE_BLACKOUT, false)) {
             viewModel.activateBlackoutCurtain()
-        } else if (intent.getBooleanExtra(FloatingBubbleOverlayManager.EXTRA_OPEN_DRAWER, false)) {
-            viewModel.navigateTo(OverlayScreen.DRAWER)
-            viewModel.postInfoMessage("Long-press any app → Open as Bubble")
         } else if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.navigateHome()
         }
