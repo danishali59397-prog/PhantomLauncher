@@ -11,7 +11,6 @@ import android.view.WindowManager
 
 sealed class FreeformLaunchResult {
     data object Launched : FreeformLaunchResult()
-    data object DeveloperOptionsRequired : FreeformLaunchResult()
     data class Failed(val reason: String) : FreeformLaunchResult()
 }
 
@@ -19,18 +18,19 @@ sealed class FreeformLaunchResult {
  * Launches apps inside Android's REAL native Freeform / Floating Window mode
  * (zero fake TYPE_APPLICATION_OVERLAY bubbles, zero background services).
  *
- * Uses ActivityOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM = 5) via reflection
- * plus centered setLaunchBounds(Rect). Falls back cleanly by prompting the user to open
- * Developer Options if the OS blocks freeform windows.
+ * IMPORTANT: Never blocks launch on fragile Settings.Global pre-checks because
+ * Android 12–16 / Pixel / OEM builds frequently report `enable_freeform_support = 0`
+ * even when Developer Options toggles are ON and rebooted. Always attempts the real
+ * launch first and only reports Failed if the OS actually throws or rejects it.
  */
 object FreeformLauncher {
 
     private const val WINDOWING_MODE_FREEFORM = 5
 
     /**
-     * Checks whether the device has native freeform windows enabled or supported.
+     * Informational-only check for Control Center UI (never used to block launches).
      */
-    fun isFreeformEnabled(context: Context): Boolean {
+    fun isFreeformFlagDetected(context: Context): Boolean {
         val globalEnabled = runCatching {
             Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1
         }.getOrDefault(false)
@@ -41,53 +41,71 @@ object FreeformLauncher {
     }
 
     /**
-     * Checks whether "Force activities to be resizable" is enabled in Developer Options.
-     */
-    fun isForceResizableEnabled(context: Context): Boolean {
-        return runCatching {
-            Settings.Global.getInt(context.contentResolver, "force_resizable_activities", 0) == 1
-        }.getOrDefault(false)
-    }
-
-    /**
-     * Launches the target package in a neat centered floating Android freeform window.
+     * Always attempts to launch the target package in a real floating Android freeform window.
+     * Uses FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_LAUNCH_ADJACENT, centered setLaunchBounds,
+     * and ActivityOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM) via reflection.
      */
     fun launchInFreeformWindow(context: Context, packageName: String): FreeformLaunchResult {
-        if (!isFreeformEnabled(context)) {
-            return FreeformLaunchResult.DeveloperOptionsRequired
-        }
-
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: return FreeformLaunchResult.Failed("This app cannot be opened directly")
 
         launchIntent.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
         )
 
         val bounds = computeCenteredPopupBounds(context)
         val options = ActivityOptions.makeBasic()
-        options.setLaunchBounds(bounds)
+        runCatching { options.setLaunchBounds(bounds) }
+        applyFreeformWindowingMode(options)
 
-        val reflectedOk = runCatching {
-            val method = ActivityOptions::class.java.getMethod(
-                "setLaunchWindowingMode",
-                Int::class.javaPrimitiveType,
-            )
-            method.invoke(options, WINDOWING_MODE_FREEFORM)
-            true
-        }.getOrDefault(false)
-
-        if (!reflectedOk) {
-            return FreeformLaunchResult.DeveloperOptionsRequired
-        }
+        val bundle = runCatching { options.toBundle() }.getOrNull()
 
         return runCatching {
-            context.startActivity(launchIntent, options.toBundle())
+            if (bundle != null) {
+                context.startActivity(launchIntent, bundle)
+            } else {
+                context.startActivity(launchIntent)
+            }
             FreeformLaunchResult.Launched
-        }.getOrElse { err ->
-            FreeformLaunchResult.Failed(err.message ?: "System blocked floating window")
+        }.getOrElse { firstErr ->
+            // Clean retry without bounds bundle in case a strict OEM rejects the extras
+            runCatching {
+                val fallbackIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+                    ?: return@getOrElse FreeformLaunchResult.Failed(
+                        firstErr.message ?: "System blocked floating window",
+                    )
+                fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                val simpleOpts = ActivityOptions.makeBasic()
+                applyFreeformWindowingMode(simpleOpts)
+                context.startActivity(fallbackIntent, simpleOpts.toBundle())
+                FreeformLaunchResult.Launched
+            }.getOrElse { secondErr ->
+                FreeformLaunchResult.Failed(
+                    secondErr.message ?: firstErr.message ?: "System blocked floating window",
+                )
+            }
+        }
+    }
+
+    /**
+     * Fallback direct launch used by the dialog's "Try Launch Anyway" action.
+     */
+    fun launchAnyway(context: Context, packageName: String): Boolean {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        return runCatching {
+            val options = ActivityOptions.makeBasic()
+            runCatching { options.setLaunchBounds(computeCenteredPopupBounds(context)) }
+            applyFreeformWindowingMode(options)
+            context.startActivity(launchIntent, options.toBundle())
+            true
+        }.getOrElse {
+            runCatching {
+                val plain = context.packageManager.getLaunchIntentForPackage(packageName) ?: return@getOrElse false
+                plain.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(plain)
+                true
+            }.getOrDefault(false)
         }
     }
 
@@ -111,6 +129,16 @@ object FreeformLauncher {
         }
     }
 
+    private fun applyFreeformWindowingMode(options: ActivityOptions) {
+        runCatching {
+            val method = ActivityOptions::class.java.getMethod(
+                "setLaunchWindowingMode",
+                Int::class.javaPrimitiveType,
+            )
+            method.invoke(options, WINDOWING_MODE_FREEFORM)
+        }
+    }
+
     private fun computeCenteredPopupBounds(context: Context): Rect {
         val (screenW, screenH) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val wm = context.getSystemService(WindowManager::class.java)
@@ -127,7 +155,7 @@ object FreeformLauncher {
         }
 
         val w = (screenW * 0.80f).toInt().coerceAtLeast(320)
-        val h = (screenH * 0.60f).toInt().coerceAtLeast(420)
+        val h = (screenH * 0.62f).toInt().coerceAtLeast(420)
         val left = ((screenW - w) / 2).coerceAtLeast(0)
         val top = ((screenH - h) / 2).coerceAtLeast(0)
         return Rect(left, top, left + w, top + h)

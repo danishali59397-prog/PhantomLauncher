@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,18 +49,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AppEntry
 import com.example.data.DisguiseIcon
+import com.example.data.IconBubbleStyle
 import com.example.data.IconCacheManager
 import com.example.data.IconShapeOption
 import com.example.data.IconStyleOption
+import com.example.ui.theme.LocalIconBubbleStyle
 import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
 
 /**
- * Aether-Noir Signature Jewel-Cut App Tile:
- *  - Wraps every icon inside a micro-sculpted chamfered specular bezel (0 KB extra cache cost!)
- *    so wildly different third-party icons look unified like bespoke hardware keys.
- *  - Tactile spring press bounce (0.89f) + brief specular sheen flash on press.
- *  - Ultra mode adds subtle layered outer depth halo; Lite 4GB mode stays 100% locked 60fps.
+ * Floating Bubble & Jewel App Tile (v5.4.0):
+ *  - Supports 4 bespoke zero-overhead floating icon container styles via [LocalIconBubbleStyle]:
+ *      * BUBBLE (Glass Bubble): luminous floating orb/squircle with curved glass highlight crescent
+ *      * JEWEL  (Jewel):        sculpted chamfered keycap bezel with crisp top specular edge
+ *      * AURA   (Aura Ring):    floating luminous ring halo wrapping a recessed dark icon well
+ *      * FROST  (Frosted):      airy satin translucent capsule with dual-tone edge sheen
+ *  - Silky spring press physics (scale 0.88f + subtle vertical micro-lift + sheen flash).
+ *  - 0 KB extra bitmap cache cost; locked 60fps on Lite 4GB devices.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -72,6 +78,7 @@ fun AppTile(
     iconSize: Dp = 52.dp,
     iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
     iconStyle: IconStyleOption = IconStyleOption.ORIGINAL,
+    bubbleStyle: IconBubbleStyle = LocalIconBubbleStyle.current,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPhantomPalette.current
@@ -81,19 +88,46 @@ fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.89f else 1f,
+        targetValue = if (isPressed) 0.88f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "app_tile_press_scale",
     )
+    val pressLiftPx by animateFloatAsState(
+        targetValue = if (isPressed) -3f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "app_tile_press_lift",
+    )
     val pressSheen by animateFloatAsState(
-        targetValue = if (isPressed) 0.22f else 0f,
+        targetValue = if (isPressed) 0.24f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "app_tile_press_sheen",
     )
-    val frameShape = remember(iconShape, iconSize) { iconClipShape(iconShape, iconSize + 4.dp) }
+
+    val outerSize = when (bubbleStyle) {
+        IconBubbleStyle.BUBBLE -> iconSize + 8.dp
+        IconBubbleStyle.AURA -> iconSize + 10.dp
+        IconBubbleStyle.FROST -> iconSize + 7.dp
+        IconBubbleStyle.JEWEL -> iconSize + 4.dp
+    }
+    val innerIconSize = when (bubbleStyle) {
+        IconBubbleStyle.BUBBLE -> iconSize - 2.dp
+        IconBubbleStyle.AURA -> iconSize - 4.dp
+        IconBubbleStyle.FROST -> iconSize - 2.dp
+        IconBubbleStyle.JEWEL -> iconSize - 2.dp
+    }
+    val frameShape = remember(iconShape, outerSize, bubbleStyle) {
+        if (bubbleStyle == IconBubbleStyle.BUBBLE || bubbleStyle == IconBubbleStyle.AURA) {
+            iconClipShape(IconShapeOption.CIRCLE, outerSize)
+        } else {
+            iconClipShape(iconShape, outerSize)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -101,8 +135,9 @@ fun AppTile(
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                translationY = pressLiftPx
             }
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = palette.accent.copy(alpha = 0.22f)),
@@ -112,37 +147,20 @@ fun AppTile(
                     onLongPress(entry)
                 },
             )
-            .padding(vertical = 8.dp, horizontal = 3.dp)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
             .testTag("app_tile_${entry.packageName}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Signature Jewel-Cut micro-bezel around every app icon
-        Box(
-            modifier = Modifier
-                .size(iconSize + 4.dp)
-                .clip(frameShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isUltra) 0.10f else 0.06f),
-                            palette.bg.copy(alpha = if (isUltra) 0.34f else 0.22f),
-                        ),
-                    ),
-                )
-                .border(
-                    width = 0.7.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isUltra) 0.26f else 0.17f),
-                            Color.White.copy(alpha = 0.04f),
-                        ),
-                    ),
-                    shape = frameShape,
-                ),
-            contentAlignment = Alignment.Center,
+        FloatingBubbleIconFrame(
+            outerSize = outerSize,
+            frameShape = frameShape,
+            bubbleStyle = bubbleStyle,
+            isUltra = isUltra,
+            isPressed = isPressed,
+            pressSheen = pressSheen,
         ) {
             if (disguise != null) {
-                DisguiseIconBadge(disguise = disguise, size = iconSize - 2.dp, shapeOption = iconShape)
+                DisguiseIconBadge(disguise = disguise, size = innerIconSize, shapeOption = iconShape)
             } else {
                 AppCachedIcon(
                     packageName = entry.packageName,
@@ -150,38 +168,155 @@ fun AppTile(
                     label = entry.displayLabel,
                     iconVersion = entry.iconVersion,
                     iconCache = iconCache,
-                    size = iconSize - 2.dp,
-                    iconShape = iconShape,
+                    size = innerIconSize,
+                    iconShape = if (bubbleStyle == IconBubbleStyle.BUBBLE || bubbleStyle == IconBubbleStyle.AURA) {
+                        IconShapeOption.CIRCLE
+                    } else {
+                        iconShape
+                    },
                     iconStyle = iconStyle,
                     accentArgb = palette.accentArgb,
-                )
-            }
-            if (pressSheen > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.White.copy(alpha = pressSheen)),
                 )
             }
         }
 
         if (showLabel) {
-            Spacer(modifier = Modifier.height(7.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = entry.displayLabel,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 0.15.sp,
                     shadow = Shadow(
-                        color = Color.Black.copy(alpha = 0.65f),
+                        color = Color.Black.copy(alpha = 0.72f),
                         offset = Offset(0f, 1.5f),
                         blurRadius = 4f,
                     ),
                 ),
-                color = palette.textPrimary.copy(alpha = 0.92f),
+                color = palette.textPrimary.copy(alpha = 0.93f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * Reusable Floating Bubble frame used by both AppTile and context/header icon previews.
+ */
+@Composable
+fun FloatingBubbleIconFrame(
+    outerSize: Dp,
+    frameShape: androidx.compose.ui.graphics.Shape,
+    bubbleStyle: IconBubbleStyle = LocalIconBubbleStyle.current,
+    isUltra: Boolean = LocalIsUltraMode.current,
+    isPressed: Boolean = false,
+    pressSheen: Float = 0f,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalPhantomPalette.current
+
+    val backgroundBrush = when (bubbleStyle) {
+        IconBubbleStyle.BUBBLE -> Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.22f else 0.13f),
+                palette.surfaceElevated.copy(alpha = if (isUltra) 0.50f else 0.68f),
+                palette.accent.copy(alpha = if (isUltra) 0.16f else 0.08f),
+            ),
+            center = Offset(24f, 18f),
+        )
+        IconBubbleStyle.AURA -> Brush.radialGradient(
+            colors = listOf(
+                palette.accent.copy(alpha = if (isPressed) 0.42f else if (isUltra) 0.28f else 0.18f),
+                palette.bg.copy(alpha = 0.55f),
+                Color.Transparent,
+            ),
+        )
+        IconBubbleStyle.FROST -> Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.18f else 0.11f),
+                palette.surface.copy(alpha = if (isUltra) 0.60f else 0.72f),
+            ),
+        )
+        IconBubbleStyle.JEWEL -> Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.11f else 0.07f),
+                palette.bg.copy(alpha = if (isUltra) 0.36f else 0.24f),
+            ),
+        )
+    }
+
+    val borderBrush = when (bubbleStyle) {
+        IconBubbleStyle.BUBBLE -> Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.48f else 0.32f),
+                palette.accentBright.copy(alpha = if (isUltra) 0.26f else 0.16f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(120f, 120f),
+        )
+        IconBubbleStyle.AURA -> Brush.sweepGradient(
+            colors = listOf(
+                palette.accent.copy(alpha = if (isPressed) 0.90f else 0.56f),
+                palette.secondary.copy(alpha = 0.18f),
+                palette.accentBright.copy(alpha = if (isUltra) 0.62f else 0.42f),
+                palette.accent.copy(alpha = if (isPressed) 0.90f else 0.56f),
+            ),
+        )
+        IconBubbleStyle.FROST -> Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.30f else 0.20f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        )
+        IconBubbleStyle.JEWEL -> Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.26f else 0.18f),
+                Color.White.copy(alpha = 0.04f),
+            ),
+        )
+    }
+
+    val borderWidth = when (bubbleStyle) {
+        IconBubbleStyle.BUBBLE -> 0.9.dp
+        IconBubbleStyle.AURA -> 1.25.dp
+        IconBubbleStyle.FROST -> 0.75.dp
+        IconBubbleStyle.JEWEL -> 0.7.dp
+    }
+
+    Box(
+        modifier = Modifier
+            .size(outerSize)
+            .clip(frameShape)
+            .background(backgroundBrush)
+            .border(borderWidth, borderBrush, frameShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+
+        // Signature top-left specular crescent highlight for Glass Bubble style
+        if (bubbleStyle == IconBubbleStyle.BUBBLE) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawOval(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isUltra) 0.32f else 0.22f),
+                            Color.Transparent,
+                        ),
+                    ),
+                    topLeft = Offset(size.width * 0.18f, size.height * 0.06f),
+                    size = androidx.compose.ui.geometry.Size(size.width * 0.64f, size.height * 0.28f),
+                )
+            }
+        }
+
+        if (pressSheen > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.White.copy(alpha = pressSheen)),
             )
         }
     }

@@ -82,6 +82,9 @@ data class StoredLauncherData(
     // v5.0 preferences
     val smartCommandBarEnabled: Boolean = true,
     val clipboardClearTimer: ClipboardClearTimer = ClipboardClearTimer.SEC_60,
+    // v5.4 preferences
+    val iconBubbleStyle: IconBubbleStyle = IconBubbleStyle.BUBBLE,
+    val dontShowFreeformDialog: Boolean = false,
 ) {
     fun toSecuritySettings(): SecuritySettings = SecuritySettings(
         isPinConfigured = !realPinHash.isNullOrEmpty() && !realPinSalt.isNullOrEmpty(),
@@ -132,6 +135,8 @@ data class StoredLauncherData(
         focusLimits = focusLimits,
         smartCommandBarEnabled = smartCommandBarEnabled,
         clipboardClearTimer = clipboardClearTimer,
+        iconBubbleStyle = iconBubbleStyle,
+        dontShowFreeformDialog = dontShowFreeformDialog,
     )
 }
 
@@ -201,6 +206,9 @@ class PreferencesRepository(private val context: Context) {
         // v5.0 keys
         private val KEY_SMART_COMMAND_BAR = booleanPreferencesKey("v5_smart_command_bar")
         private val KEY_CLIPBOARD_TIMER = stringPreferencesKey("v5_clipboard_clear_timer")
+        // v5.4 keys
+        private val KEY_ICON_BUBBLE_STYLE = stringPreferencesKey("v54_icon_bubble_style")
+        private val KEY_DONT_SHOW_FREEFORM = booleanPreferencesKey("v54_dont_show_freeform_dialog")
     }
 
     val intrudersDir: File by lazy {
@@ -289,6 +297,8 @@ class PreferencesRepository(private val context: Context) {
             focusLimits = decodeIntMap(prefs[KEY_FOCUS_LIMITS_JSON]),
             smartCommandBarEnabled = prefs[KEY_SMART_COMMAND_BAR] ?: true,
             clipboardClearTimer = ClipboardClearTimer.fromKey(prefs[KEY_CLIPBOARD_TIMER]),
+            iconBubbleStyle = IconBubbleStyle.fromKey(prefs[KEY_ICON_BUBBLE_STYLE]),
+            dontShowFreeformDialog = prefs[KEY_DONT_SHOW_FREEFORM] ?: false,
         )
     }
 
@@ -512,6 +522,16 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setClipboardClearTimer(timer: ClipboardClearTimer) {
         context.phantomDataStore.edit { it[KEY_CLIPBOARD_TIMER] = timer.key }
+    }
+
+    // --- v5.4 Floating Bubble Style & Freeform Prompt Preference ---
+
+    suspend fun setIconBubbleStyle(style: IconBubbleStyle) {
+        context.phantomDataStore.edit { it[KEY_ICON_BUBBLE_STYLE] = style.key }
+    }
+
+    suspend fun setDontShowFreeformDialog(suppress: Boolean) {
+        context.phantomDataStore.edit { it[KEY_DONT_SHOW_FREEFORM] = suppress }
     }
 
     suspend fun moveFavorite(packageName: String, delta: Int) {

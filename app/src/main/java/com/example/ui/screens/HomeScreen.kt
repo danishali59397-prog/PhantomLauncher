@@ -1,11 +1,16 @@
 package com.example.ui.screens
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +89,7 @@ import com.example.ui.components.QuickSearchBar
 import com.example.ui.components.StealthTextAppRow
 import com.example.ui.theme.LocalIsUltraMode
 import com.example.ui.theme.LocalPhantomPalette
+import com.example.ui.theme.phantomBubbleGlass
 import com.example.ui.theme.phantomGlassSurface
 import com.example.ui.theme.ultraAmbientBlur
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -336,10 +343,14 @@ fun HomeScreen(
         ) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Smooth Left/Right Swipeable Spatial Pages
+            // Smooth Left/Right Swipeable Spatial Pages with responsive snap physics
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    snapPositionalThreshold = 0.25f,
+                ),
                 key = { idx -> "home_page_$idx" },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -349,19 +360,20 @@ fun HomeScreen(
                 val pageApps = pages.getOrElse(pageIndex) { emptyList() }
                 val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
                 val absOffset = abs(pageOffset).coerceIn(0f, 1f)
+                val easedOffset = absOffset * absOffset * (3f - 2f * absOffset)
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val scale = 1f - (absOffset * (if (isUltra) 0.075f else 0.05f))
+                            val scale = 1f - (easedOffset * (if (isUltra) 0.08f else 0.05f))
                             scaleX = scale
                             scaleY = scale
-                            alpha = 1f - (absOffset * 0.36f)
-                            translationX = -pageOffset * 28f
+                            alpha = 1f - (easedOffset * 0.38f)
+                            translationX = -pageOffset * 32f
                             if (isUltra) {
-                                rotationY = -pageOffset * 6.5f
-                                cameraDistance = 14f * density
+                                rotationY = -pageOffset * 7f
+                                cameraDistance = 15f * density
                             }
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -675,40 +687,50 @@ fun HomeScreen(
                 }
             }
 
-            // Inline instant search hits tray right above dock when typing
-            if (searchResults.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .phantomGlassSurface(
-                            shape = RoundedCornerShape(24.dp),
-                            palette = palette,
-                            isUltra = isUltra,
-                            alpha = if (isUltra) 0.72f else 0.88f,
-                        )
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                ) {
-                    items(
-                        items = searchResults,
-                        key = { it.packageName },
-                    ) { entry ->
-                        AppTile(
-                            entry = entry,
-                            iconCache = iconCache,
-                            onLaunch = {
-                                searchQuery = ""
-                                onLaunchApp(it)
-                            },
-                            onLongPress = onLongPressApp,
-                            iconSize = 44.dp,
-                            iconShape = iconShape,
-                            iconStyle = iconStyle,
-                            modifier = Modifier.width(72.dp),
-                        )
+            // Smooth animated inline instant search hits tray right above dock
+            AnimatedVisibility(
+                visible = searchResults.isNotEmpty(),
+                enter = fadeIn(tween(150)) + expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ),
+                exit = fadeOut(tween(110)) + shrinkVertically(tween(140)),
+            ) {
+                Column {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .phantomBubbleGlass(
+                                shape = RoundedCornerShape(26.dp),
+                                palette = palette,
+                                isUltra = isUltra,
+                            )
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        items(
+                            items = searchResults,
+                            key = { it.packageName },
+                        ) { entry ->
+                            AppTile(
+                                entry = entry,
+                                iconCache = iconCache,
+                                onLaunch = {
+                                    searchQuery = ""
+                                    onLaunchApp(it)
+                                },
+                                onLongPress = onLongPressApp,
+                                iconSize = 42.dp,
+                                iconShape = iconShape,
+                                iconStyle = iconStyle,
+                                modifier = Modifier.width(74.dp),
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-                Spacer(modifier = Modifier.height(8.dp))
             }
 
             // Spring-animated expanding capsule page indicator + whisper Drawer cue
@@ -760,18 +782,16 @@ fun HomeScreen(
                 }
             }
 
-            // Sculptural Floating Jewel Dock Island
+            // Sculptural Floating Bubble Dock Island
             if (dockApps.isNotEmpty() && !pureStealthTextMode) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .phantomGlassSurface(
-                                shape = RoundedCornerShape(32.dp),
+                            .phantomBubbleGlass(
+                                shape = RoundedCornerShape(34.dp),
                                 palette = palette,
                                 isUltra = isUltra,
-                                alpha = if (isUltra) 0.50f else 0.72f,
-                                borderWidth = 0.75.dp,
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -795,14 +815,30 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .width(72.dp)
+                            .width(84.dp)
                             .height(1.5.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.horizontalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        palette.accent.copy(alpha = if (isUltra) 0.65f else 0.40f),
+                                        palette.accent.copy(alpha = if (isUltra) 0.72f else 0.45f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+                    // Subtle top specular highlight on dock rim
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .width(120.dp)
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = if (isUltra) 0.34f else 0.22f),
                                         Color.Transparent,
                                     ),
                                 ),
@@ -879,10 +915,21 @@ private fun ChronosDayNode(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp),
+                .height(10.dp),
         ) {
             val y = size.height / 2f
             val endX = size.width * dayFraction.coerceIn(0.03f, 0.98f)
+            // Subtle architectural quarter-day micro-ticks
+            for (i in 0..4) {
+                val tx = size.width * (i / 4f)
+                drawLine(
+                    color = Color.White.copy(alpha = if (i == 2) 0.24f else 0.12f),
+                    start = Offset(tx, y - 3.dp.toPx()),
+                    end = Offset(tx, y + 3.dp.toPx()),
+                    strokeWidth = 0.9.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
             drawLine(
                 color = Color.White.copy(alpha = 0.10f),
                 start = Offset(0f, y),
@@ -903,14 +950,14 @@ private fun ChronosDayNode(
             )
             if (isUltra) {
                 drawCircle(
-                    color = palette.accent.copy(alpha = 0.32f),
-                    radius = 5.5.dp.toPx(),
+                    color = palette.accent.copy(alpha = 0.34f),
+                    radius = 5.8.dp.toPx(),
                     center = Offset(endX, y),
                 )
             }
             drawCircle(
                 color = palette.accentBright,
-                radius = 2.6.dp.toPx(),
+                radius = 2.7.dp.toPx(),
                 center = Offset(endX, y),
             )
         }

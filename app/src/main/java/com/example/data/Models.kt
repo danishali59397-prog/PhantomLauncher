@@ -45,6 +45,19 @@ enum class IconStyleOption(val key: String, val label: String) {
 }
 
 @Immutable
+enum class IconBubbleStyle(val key: String, val label: String) {
+    BUBBLE("bubble", "Glass Bubble"),
+    JEWEL("jewel", "Jewel"),
+    AURA("aura", "Aura Ring"),
+    FROST("frost", "Frosted");
+
+    companion object {
+        fun fromKey(key: String?): IconBubbleStyle =
+            entries.firstOrNull { it.key == key } ?: BUBBLE
+    }
+}
+
+@Immutable
 enum class ClockStyleOption(val key: String, val label: String) {
     MINIMAL_DIGITAL("minimal", "Minimal"),
     LUXURY_THIN("luxury_thin", "Luxury Thin"),
@@ -274,6 +287,9 @@ data class SecuritySettings(
     // v5.0 smart tools & stealth extras
     val smartCommandBarEnabled: Boolean = true,
     val clipboardClearTimer: ClipboardClearTimer = ClipboardClearTimer.SEC_60,
+    // v5.4 floating bubble styles & freeform dialog suppression
+    val iconBubbleStyle: IconBubbleStyle = IconBubbleStyle.BUBBLE,
+    val dontShowFreeformDialog: Boolean = false,
 )
 
 @Immutable
@@ -336,5 +352,6 @@ data class LauncherUiState(
     val iconCacheEpoch: Int = 0,
     val clipboardCountdownSec: Int = 0,
     val isPrivacyBlindActive: Boolean = false,
-    val freeformSetupAppLabel: String? = null,
+    val freeformSetupApp: AppEntry? = null,
+    val freeformFailureReason: String? = null,
 )

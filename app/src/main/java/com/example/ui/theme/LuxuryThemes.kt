@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.data.IconBubbleStyle
 import com.example.data.LuxuryThemeOption
 
 @Immutable
@@ -199,6 +200,7 @@ fun extractWallpaperAccent(context: Context): Color? {
 
 val LocalPhantomPalette = compositionLocalOf { ObsidianStealthPalette }
 val LocalIsUltraMode = compositionLocalOf { false }
+val LocalIconBubbleStyle = compositionLocalOf { IconBubbleStyle.BUBBLE }
 
 /**
  * Adaptive glass surface (Pixel / Nothing-inspired minimalism):
@@ -244,6 +246,46 @@ fun Modifier.phantomMinimalCard(
         .clip(shape)
         .background(palette.surface.copy(alpha = if (isUltra) 0.80f else 0.90f))
         .border(0.6.dp, Color.White.copy(alpha = 0.07f), shape)
+}
+
+/**
+ * Floating bubble-glass capsule surface: airy translucent depth with dual specular rim highlight
+ * for pills, floating chips, docks, and modal cards (zero GPU blur cost on Lite 4GB).
+ */
+@Composable
+fun Modifier.phantomBubbleGlass(
+    shape: Shape,
+    palette: PhantomPalette = LocalPhantomPalette.current,
+    isUltra: Boolean = LocalIsUltraMode.current,
+    tintAccent: Boolean = false,
+): Modifier {
+    val bgBrush = if (tintAccent) {
+        Brush.linearGradient(
+            colors = listOf(
+                palette.accent.copy(alpha = if (isUltra) 0.24f else 0.18f),
+                palette.surfaceElevated.copy(alpha = if (isUltra) 0.64f else 0.80f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isUltra) 0.10f else 0.06f),
+                palette.surface.copy(alpha = if (isUltra) 0.56f else 0.78f),
+                palette.bg.copy(alpha = if (isUltra) 0.44f else 0.68f),
+            ),
+        )
+    }
+    val rimBrush = Brush.verticalGradient(
+        colors = listOf(
+            if (tintAccent) palette.accentBright.copy(alpha = 0.52f) else Color.White.copy(alpha = if (isUltra) 0.28f else 0.18f),
+            palette.accent.copy(alpha = if (isUltra) 0.12f else 0.06f),
+            Color.White.copy(alpha = 0.04f),
+        ),
+    )
+    return this
+        .clip(shape)
+        .background(bgBrush)
+        .border(0.75.dp, rimBrush, shape)
 }
 
 /**

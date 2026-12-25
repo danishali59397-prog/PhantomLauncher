@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
@@ -87,17 +88,23 @@ fun AppContextBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val disguise = DisguiseIcon.fromKey(appEntry.disguiseIconKey)
-                if (disguise != null) {
-                    DisguiseIconBadge(disguise = disguise, size = 46.dp)
-                } else {
-                    AppCachedIcon(
-                        packageName = appEntry.packageName,
-                        customIconPath = appEntry.customIconPath,
-                        label = appEntry.displayLabel,
-                        iconVersion = appEntry.iconVersion,
-                        iconCache = iconCache,
-                        size = 46.dp,
-                    )
+                FloatingBubbleIconFrame(
+                    outerSize = 54.dp,
+                    frameShape = CircleShape,
+                ) {
+                    if (disguise != null) {
+                        DisguiseIconBadge(disguise = disguise, size = 44.dp)
+                    } else {
+                        AppCachedIcon(
+                            packageName = appEntry.packageName,
+                            customIconPath = appEntry.customIconPath,
+                            label = appEntry.displayLabel,
+                            iconVersion = appEntry.iconVersion,
+                            iconCache = iconCache,
+                            size = 44.dp,
+                            iconShape = com.example.data.IconShapeOption.CIRCLE,
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -176,14 +183,14 @@ fun AppContextBottomSheet(
                         val selected = idx == currentPageIndex
                         Box(
                             modifier = Modifier
-                                .height(36.dp)
+                                .height(48.dp)
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(if (selected) palette.accentDim else palette.surfaceElevated)
                                 .border(
-                                    width = 0.65.dp,
+                                    width = 0.75.dp,
                                     color = if (selected) palette.accent else Color.White.copy(alpha = 0.08f),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                 )
                                 .clickable { onMoveToPage(appEntry.packageName, idx) }
                                 .testTag("ctx_move_page_$idx"),
@@ -199,14 +206,14 @@ fun AppContextBottomSheet(
                     if (safeCount < com.example.data.PreferencesRepository.MAX_HOME_PAGES) {
                         Box(
                             modifier = Modifier
-                                .height(36.dp)
-                                .width(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .height(48.dp)
+                                .width(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(palette.surfaceElevated)
                                 .border(
-                                    width = 0.65.dp,
-                                    color = Color.White.copy(alpha = 0.10f),
-                                    shape = RoundedCornerShape(10.dp),
+                                    width = 0.75.dp,
+                                    color = Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(14.dp),
                                 )
                                 .clickable { onMoveToPage(appEntry.packageName, safeCount) }
                                 .testTag("ctx_move_page_new"),

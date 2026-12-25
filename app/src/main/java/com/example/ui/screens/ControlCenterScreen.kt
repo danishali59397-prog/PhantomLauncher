@@ -96,6 +96,7 @@ import com.example.data.EdgePanelSide
 import com.example.data.FeatureGuide
 import com.example.data.GestureAction
 import com.example.data.HardwareProfile
+import com.example.data.IconBubbleStyle
 import com.example.data.IconCacheManager
 import com.example.data.IconShapeOption
 import com.example.data.IconSizeOption
@@ -205,6 +206,8 @@ fun ControlCenterScreen(
     onPickGalleryIcon: (AppEntry, String) -> Unit,
     onResetDisguise: (String) -> Unit,
     onOpenDeveloperOptions: () -> Unit = {},
+    onSetIconBubbleStyle: (IconBubbleStyle) -> Unit = {},
+    onResetFreeformDialogPrompt: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onClose() }
@@ -923,20 +926,37 @@ fun ControlCenterScreen(
                         onSelect = onSetIconSize,
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
-                    val freeformReady = remember(context) { FreeformLauncher.isFreeformEnabled(context) }
+                    ChipOptionRow(
+                        title = "Bubble Style",
+                        options = IconBubbleStyle.entries.map { it.label to it },
+                        selectedValue = settings.iconBubbleStyle,
+                        onSelect = onSetIconBubbleStyle,
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
+                    val freeformFlagSeen = remember(context) { FreeformLauncher.isFreeformFlagDetected(context) }
                     ActionSettingRow(
                         icon = Icons.Rounded.PictureInPictureAlt,
                         title = "Floating Window Setup (System)",
-                        subtitle = if (freeformReady) {
-                            "Native freeform active • Long-press any app → Open in Window"
+                        subtitle = if (freeformFlagSeen) {
+                            "Always tries native freeform • Long-press any app → Open in Window"
                         } else {
-                            "Tap to open Developer Options and enable freeform windows"
+                            "Always tries native freeform (even if OS hides flag) • Tap for Developer Options"
                         },
                         guide = SimpleGuides.FREEFORM_WINDOW,
                         onShowGuide = { activeGuide = it },
                         testTag = "open_freeform_setup_btn",
                         onClick = onOpenDeveloperOptions,
                     )
+                    if (settings.dontShowFreeformDialog) {
+                        HorizontalDivider(thickness = 0.5.dp, color = Color.White.copy(alpha = 0.06f))
+                        ActionSettingRow(
+                            icon = Icons.Rounded.Cached,
+                            title = "Reset Floating Window Tip",
+                            subtitle = "Show the setup dialog again if an app fails to open in a window",
+                            testTag = "reset_freeform_tip_btn",
+                            onClick = onResetFreeformDialogPrompt,
+                        )
+                    }
                 }
 
                 // 9. PINs, Anti-Tamper, Intruder Selfie, Secret Guides & Backup

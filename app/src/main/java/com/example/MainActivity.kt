@@ -13,7 +13,7 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,16 +22,26 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +84,7 @@ class MainActivity : FragmentActivity() {
                 themeOption = state.settings.luxuryTheme,
                 wallpaperAccentColor = state.wallpaperAccentArgb?.let { Color(it) },
                 isUltraMode = state.hardwareProfile.effectiveUltra,
+                iconBubbleStyle = state.settings.iconBubbleStyle,
             ) {
                 val snackbarHostState = remember { SnackbarHostState() }
 
@@ -137,43 +148,54 @@ class MainActivity : FragmentActivity() {
                         AnimatedContent(
                             targetState = state.currentScreen,
                             transitionSpec = {
+                                val fluidEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                                 val enteringDrawer = targetState == OverlayScreen.DRAWER
                                 val leavingDrawer = initialState == OverlayScreen.DRAWER && targetState == OverlayScreen.HOME
+                                val enteringControl = targetState == OverlayScreen.CONTROL_CENTER
                                 when {
                                     enteringDrawer -> (
                                         slideInVertically(
-                                            animationSpec = tween(210, easing = FastOutSlowInEasing),
-                                            initialOffsetY = { it / 8 },
+                                            animationSpec = tween(250, easing = fluidEase),
+                                            initialOffsetY = { it / 7 },
                                         ) + scaleIn(
-                                            initialScale = 0.96f,
-                                            animationSpec = tween(210, easing = FastOutSlowInEasing),
-                                        ) + fadeIn(animationSpec = tween(160))
+                                            initialScale = 0.94f,
+                                            animationSpec = tween(250, easing = fluidEase),
+                                        ) + fadeIn(animationSpec = tween(180))
                                         ) togetherWith (
                                         scaleOut(
-                                            targetScale = 0.96f,
-                                            animationSpec = tween(160, easing = FastOutSlowInEasing),
-                                        ) + fadeOut(animationSpec = tween(110))
+                                            targetScale = 0.95f,
+                                            animationSpec = tween(190, easing = fluidEase),
+                                        ) + fadeOut(animationSpec = tween(120))
                                         )
                                     leavingDrawer -> (
                                         scaleIn(
-                                            initialScale = 0.96f,
-                                            animationSpec = tween(190, easing = FastOutSlowInEasing),
-                                        ) + fadeIn(animationSpec = tween(150))
+                                            initialScale = 0.95f,
+                                            animationSpec = tween(220, easing = fluidEase),
+                                        ) + fadeIn(animationSpec = tween(160))
                                         ) togetherWith (
                                         slideOutVertically(
-                                            animationSpec = tween(180, easing = FastOutSlowInEasing),
-                                            targetOffsetY = { it / 8 },
+                                            animationSpec = tween(200, easing = fluidEase),
+                                            targetOffsetY = { it / 7 },
                                         ) + scaleOut(
-                                            targetScale = 0.96f,
-                                            animationSpec = tween(180, easing = FastOutSlowInEasing),
-                                        ) + fadeOut(animationSpec = tween(120))
+                                            targetScale = 0.95f,
+                                            animationSpec = tween(200, easing = fluidEase),
+                                        ) + fadeOut(animationSpec = tween(130))
                                         )
+                                    enteringControl -> (
+                                        slideInVertically(
+                                            animationSpec = tween(240, easing = fluidEase),
+                                            initialOffsetY = { it / 10 },
+                                        ) + scaleIn(
+                                            initialScale = 0.96f,
+                                            animationSpec = tween(240, easing = fluidEase),
+                                        ) + fadeIn(animationSpec = tween(180))
+                                        ) togetherWith fadeOut(animationSpec = tween(120))
                                     else -> (
                                         scaleIn(
-                                            initialScale = 0.98f,
-                                            animationSpec = tween(170, easing = FastOutSlowInEasing),
-                                        ) + fadeIn(animationSpec = tween(155, easing = FastOutSlowInEasing))
-                                        ) togetherWith fadeOut(animationSpec = tween(105))
+                                            initialScale = 0.97f,
+                                            animationSpec = tween(200, easing = fluidEase),
+                                        ) + fadeIn(animationSpec = tween(170, easing = fluidEase))
+                                        ) togetherWith fadeOut(animationSpec = tween(115))
                                 }
                             },
                             label = "phantom_screen_transition",
@@ -346,6 +368,8 @@ class MainActivity : FragmentActivity() {
                                         },
                                         onResetDisguise = viewModel::resetAppDisguise,
                                         onOpenDeveloperOptions = viewModel::openDeveloperOptionsSettings,
+                                        onSetIconBubbleStyle = viewModel::setIconBubbleStyle,
+                                        onResetFreeformDialogPrompt = viewModel::resetFreeformDialogPrompt,
                                     )
                                 }
 
@@ -494,30 +518,57 @@ class MainActivity : FragmentActivity() {
                             )
                         }
 
-                        // One-tap native Android Freeform / Developer Options guidance dialog
-                        state.freeformSetupAppLabel?.let { appLabel ->
+                        // Failure-only Freeform guidance dialog with Try Launch Anyway & Don't show again
+                        state.freeformSetupApp?.let { failedApp ->
                             val palette = com.example.ui.theme.LocalPhantomPalette.current
+                            val reason = state.freeformFailureReason
                             AlertDialog(
                                 onDismissRequest = viewModel::dismissFreeformSetupDialog,
                                 containerColor = palette.surface,
+                                shape = RoundedCornerShape(26.dp),
                                 title = {
                                     Text(
-                                        text = "Enable Floating Windows",
+                                        text = "Floating Window Issue",
                                         color = palette.textPrimary,
                                     )
                                 },
                                 text = {
-                                    Text(
-                                        text = "To open $appLabel in a real floating Android window:\n\n" +
-                                            "1. Open Developer Options below.\n" +
-                                            "2. Enable 'Force activities to be resizable' & 'Enable freeform windows'.\n" +
-                                            "3. Restart your phone once.",
-                                        color = palette.textSecondary,
-                                    )
-                                },
-                                dismissButton = {
-                                    TextButton(onClick = viewModel::dismissFreeformSetupDialog) {
-                                        Text("Later", color = palette.textSecondary)
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = "Android couldn't open ${failedApp.displayLabel} in a floating window.",
+                                            color = palette.textSecondary,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        if (!reason.isNullOrBlank()) {
+                                            Text(
+                                                text = "Reason: $reason",
+                                                color = palette.textMuted,
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
+                                        Text(
+                                            text = "If you haven't enabled it yet, turn on 'Force activities to be resizable' & 'Enable freeform windows' in Developer Options and restart once.",
+                                            color = palette.textSecondary,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        OutlinedButton(
+                                            onClick = viewModel::retryFreeformOrStandardLaunch,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("Try Launch Anyway", color = palette.accent)
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            TextButton(onClick = viewModel::dontShowFreeformDialogAgain) {
+                                                Text("Don't show again", color = palette.textMuted)
+                                            }
+                                            TextButton(onClick = viewModel::dismissFreeformSetupDialog) {
+                                                Text("Later", color = palette.textSecondary)
+                                            }
+                                        }
                                     }
                                 },
                                 confirmButton = {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.data.IconBubbleStyle
 import com.example.data.LuxuryThemeOption
 
 private val PhantomShapes = Shapes(
@@ -23,6 +24,7 @@ fun PhantomLauncherTheme(
     themeOption: LuxuryThemeOption = LuxuryThemeOption.OBSIDIAN_STEALTH,
     wallpaperAccentColor: Color? = null,
     isUltraMode: Boolean = false,
+    iconBubbleStyle: IconBubbleStyle = IconBubbleStyle.BUBBLE,
     content: @Composable () -> Unit,
 ) {
     val palette = remember(themeOption, wallpaperAccentColor) {
@@ -61,6 +63,7 @@ fun PhantomLauncherTheme(
     CompositionLocalProvider(
         LocalPhantomPalette provides palette,
         LocalIsUltraMode provides isUltraMode,
+        LocalIconBubbleStyle provides iconBubbleStyle,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

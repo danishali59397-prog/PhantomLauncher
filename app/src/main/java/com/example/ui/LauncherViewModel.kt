@@ -384,21 +384,55 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     prefsRepo.recordAppLaunch(appEntry.packageName)
                 }
             }
-            FreeformLaunchResult.DeveloperOptionsRequired -> {
-                _uiState.update { it.copy(freeformSetupAppLabel = appEntry.displayLabel) }
-            }
             is FreeformLaunchResult.Failed -> {
-                postStatus(result.reason)
+                if (!_uiState.value.settings.dontShowFreeformDialog) {
+                    _uiState.update {
+                        it.copy(
+                            freeformSetupApp = appEntry,
+                            freeformFailureReason = result.reason,
+                        )
+                    }
+                } else {
+                    postStatus("Couldn't open in window: ${result.reason}")
+                }
             }
         }
     }
 
+    fun retryFreeformOrStandardLaunch() {
+        val target = _uiState.value.freeformSetupApp ?: return
+        _uiState.update { it.copy(freeformSetupApp = null, freeformFailureReason = null) }
+        val ok = FreeformLauncher.launchAnyway(getApplication(), target.packageName)
+        if (ok) {
+            viewModelScope.launch(Dispatchers.IO) {
+                prefsRepo.recordAppLaunch(target.packageName)
+            }
+        } else {
+            postStatus("Unable to launch ${target.displayLabel}")
+        }
+    }
+
+    fun dontShowFreeformDialogAgain() {
+        _uiState.update { it.copy(freeformSetupApp = null, freeformFailureReason = null) }
+        viewModelScope.launch {
+            prefsRepo.setDontShowFreeformDialog(true)
+            postStatus("Floating window tip hidden")
+        }
+    }
+
+    fun resetFreeformDialogPrompt() {
+        viewModelScope.launch {
+            prefsRepo.setDontShowFreeformDialog(false)
+            postStatus("Floating window tip re-enabled")
+        }
+    }
+
     fun dismissFreeformSetupDialog() {
-        _uiState.update { it.copy(freeformSetupAppLabel = null) }
+        _uiState.update { it.copy(freeformSetupApp = null, freeformFailureReason = null) }
     }
 
     fun openDeveloperOptionsSettings() {
-        _uiState.update { it.copy(freeformSetupAppLabel = null) }
+        _uiState.update { it.copy(freeformSetupApp = null, freeformFailureReason = null) }
         FreeformLauncher.openDeveloperOptions(getApplication())
     }
 
@@ -1035,6 +1069,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setSmartCommandBarEnabled(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setSmartCommandBarEnabled(enabled) }
+    }
+
+    fun setIconBubbleStyle(style: com.example.data.IconBubbleStyle) {
+        viewModelScope.launch { prefsRepo.setIconBubbleStyle(style) }
     }
 
     fun setClipboardClearTimer(timer: ClipboardClearTimer) {
