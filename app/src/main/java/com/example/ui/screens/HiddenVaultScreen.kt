@@ -1,0 +1,787 @@
+package com.example.ui.screens
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.AppEntry
+import com.example.data.DisguiseIcon
+import com.example.data.IconCacheManager
+import com.example.data.IconShapeOption
+import com.example.data.VaultAlertEntry
+import com.example.data.VaultNote
+import com.example.ui.components.AppTile
+import com.example.ui.components.DisguiseIconBadge
+import com.example.ui.theme.PhantomBg
+import com.example.ui.theme.PhantomBorder
+import com.example.ui.theme.PhantomBorderSubtle
+import com.example.ui.theme.PhantomCrimson
+import com.example.ui.theme.PhantomCyan
+import com.example.ui.theme.PhantomCyanDim
+import com.example.ui.theme.PhantomSurface
+import com.example.ui.theme.PhantomSurfaceElevated
+import com.example.ui.theme.PhantomTextMuted
+import com.example.ui.theme.PhantomTextPrimary
+import com.example.ui.theme.PhantomTextSecondary
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Real Hidden Vault with three lightweight tabs: Hidden Apps | Secret Notes | Vault Alerts.
+ */
+@Composable
+fun RealVaultScreen(
+    hiddenApps: List<AppEntry>,
+    notes: List<VaultNote>,
+    vaultAlerts: List<VaultAlertEntry>,
+    iconShape: IconShapeOption,
+    iconCache: IconCacheManager,
+    onLaunchApp: (String) -> Unit,
+    onLongPressApp: (AppEntry) -> Unit,
+    onSaveNote: (existingId: String?, title: String, content: String) -> Unit,
+    onDeleteNote: (String) -> Unit,
+    onClearAlerts: () -> Unit,
+    onNotify: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { onClose() }
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var editingNote by remember { mutableStateOf<VaultNote?>(null) }
+    var isCreatingNote by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(PhantomBg)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(PhantomCyanDim)
+                        .border(1.dp, PhantomCyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = PhantomCyan,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Private Space",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = PhantomTextPrimary,
+                    )
+                    Text(
+                        text = when (selectedTab) {
+                            0 -> "${hiddenApps.size} hidden apps • Long-press to manage"
+                            1 -> "${notes.size} private locked notes"
+                            else -> "${vaultAlerts.size} saved private alerts"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PhantomTextSecondary,
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("close_real_vault_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Lock and close",
+                        tint = PhantomTextSecondary,
+                    )
+                }
+            }
+
+            VaultTabSwitcher(
+                tabs = listOf("Apps", "Notes", "Alerts"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            when (selectedTab) {
+                0 -> {
+                    if (hiddenApps.isEmpty()) {
+                        EmptyVaultPlaceholder(
+                            icon = Icons.Rounded.VisibilityOff,
+                            title = "No hidden apps yet",
+                            subtitle = "Long-press any app on Home or Drawer and tap \"Hide App\".",
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("real_vault_grid"),
+                        ) {
+                            items(
+                                items = hiddenApps,
+                                key = { it.packageName },
+                                contentType = { "app_tile" },
+                            ) { appEntry ->
+                                AppTile(
+                                    entry = appEntry,
+                                    iconCache = iconCache,
+                                    onLaunch = onLaunchApp,
+                                    onLongPress = onLongPressApp,
+                                    iconSize = 54.dp,
+                                    iconShape = iconShape,
+                                )
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    SecretNotesList(
+                        notes = notes,
+                        emptyTitle = "No secret notes yet",
+                        emptySubtitle = "Tap + to save a locked private note on your phone.",
+                        markClipboardSensitive = true,
+                        onNoteClick = { editingNote = it },
+                        onCopyMessage = onNotify,
+                        onDeleteNote = onDeleteNote,
+                    )
+                }
+                else -> {
+                    VaultAlertsList(
+                        alerts = vaultAlerts,
+                        onClearAll = onClearAlerts,
+                    )
+                }
+            }
+        }
+
+        if (selectedTab == 1) {
+            FloatingActionButton(
+                onClick = { isCreatingNote = true },
+                containerColor = PhantomCyan,
+                contentColor = PhantomBg,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp)
+                    .testTag("add_real_note_fab"),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "New encrypted note")
+            }
+        }
+    }
+
+    if (isCreatingNote || editingNote != null) {
+        val current = editingNote
+        NoteEditorDialog(
+            dialogTitle = if (current == null) "New Encrypted Note" else "Edit Encrypted Note",
+            initialTitle = current?.title.orEmpty(),
+            initialContent = current?.content.orEmpty(),
+            onDismiss = {
+                isCreatingNote = false
+                editingNote = null
+            },
+            onSave = { title, content ->
+                onSaveNote(current?.id, title, content)
+                isCreatingNote = false
+                editingNote = null
+            },
+        )
+    }
+}
+
+/**
+ * Decoy Vault: opened with Decoy PIN. Shows believable harmless Utilities + editable everyday notes.
+ */
+@Composable
+fun DecoyVaultScreen(
+    allApps: List<AppEntry>,
+    decoyNotes: List<VaultNote>,
+    onLaunchApp: (String) -> Unit,
+    onSaveDecoyNote: (existingId: String?, title: String, content: String) -> Unit,
+    onDeleteDecoyNote: (String) -> Unit,
+    onNotify: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { onClose() }
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var editingNote by remember { mutableStateOf<VaultNote?>(null) }
+    var isCreatingNote by remember { mutableStateOf(false) }
+
+    val calcPkg = allApps.firstOrNull {
+        it.originalLabel.contains("calc", ignoreCase = true) ||
+            it.packageName.contains("calc", ignoreCase = true)
+    }?.packageName
+    val clockPkg = allApps.firstOrNull {
+        it.originalLabel.contains("clock", ignoreCase = true) ||
+            it.packageName.contains("clock", ignoreCase = true) ||
+            it.packageName.contains("deskclock", ignoreCase = true)
+    }?.packageName
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(PhantomBg)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Utilities",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = PhantomTextPrimary,
+                    )
+                    Text(
+                        text = when (selectedTab) {
+                            0 -> "2 tools"
+                            1 -> "${decoyNotes.size} notes"
+                            else -> "0 alerts"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PhantomTextSecondary,
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("close_decoy_vault_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = PhantomTextSecondary,
+                    )
+                }
+            }
+
+            VaultTabSwitcher(
+                tabs = listOf("Apps", "Notes", "Alerts"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            when (selectedTab) {
+                0 -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(PhantomSurface)
+                            .border(1.dp, PhantomBorder, RoundedCornerShape(20.dp))
+                            .padding(vertical = 20.dp, horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { calcPkg?.let(onLaunchApp) }
+                                .padding(10.dp),
+                        ) {
+                            DisguiseIconBadge(disguise = DisguiseIcon.CALCULATOR, size = 56.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Calculator", style = MaterialTheme.typography.bodySmall, color = PhantomTextPrimary)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { clockPkg?.let(onLaunchApp) }
+                                .padding(10.dp),
+                        ) {
+                            DisguiseIconBadge(disguise = DisguiseIcon.CLOCK, size = 56.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Clock", style = MaterialTheme.typography.bodySmall, color = PhantomTextPrimary)
+                        }
+                    }
+                }
+                1 -> {
+                    SecretNotesList(
+                        notes = decoyNotes,
+                        emptyTitle = "No notes",
+                        emptySubtitle = "Tap + to jot down a quick note.",
+                        markClipboardSensitive = false,
+                        onNoteClick = { editingNote = it },
+                        onCopyMessage = onNotify,
+                        onDeleteNote = onDeleteDecoyNote,
+                    )
+                }
+                else -> {
+                    EmptyVaultPlaceholder(
+                        icon = Icons.Rounded.NotificationsOff,
+                        title = "No alerts",
+                        subtitle = "No recent system messages.",
+                    )
+                }
+            }
+        }
+
+        if (selectedTab == 1) {
+            FloatingActionButton(
+                onClick = { isCreatingNote = true },
+                containerColor = PhantomCyan,
+                contentColor = PhantomBg,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp)
+                    .testTag("add_decoy_note_fab"),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "New note")
+            }
+        }
+    }
+
+    if (isCreatingNote || editingNote != null) {
+        val current = editingNote
+        NoteEditorDialog(
+            dialogTitle = if (current == null) "New Note" else "Edit Note",
+            initialTitle = current?.title.orEmpty(),
+            initialContent = current?.content.orEmpty(),
+            onDismiss = {
+                isCreatingNote = false
+                editingNote = null
+            },
+            onSave = { title, content ->
+                onSaveDecoyNote(current?.id, title, content)
+                isCreatingNote = false
+                editingNote = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun VaultTabSwitcher(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(PhantomSurface)
+            .border(1.dp, PhantomBorderSubtle, RoundedCornerShape(14.dp))
+            .padding(4.dp),
+    ) {
+        tabs.forEachIndexed { idx, label ->
+            val selected = selectedIndex == idx
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) PhantomCyanDim else PhantomSurface)
+                    .border(
+                        width = if (selected) 1.dp else 0.dp,
+                        color = if (selected) PhantomCyan.copy(alpha = 0.45f) else PhantomSurface,
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    .clickable { onSelect(idx) }
+                    .testTag("vault_tab_$idx"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) PhantomCyan else PhantomTextSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultAlertsList(
+    alerts: List<VaultAlertEntry>,
+    onClearAll: () -> Unit,
+) {
+    if (alerts.isEmpty()) {
+        EmptyVaultPlaceholder(
+            icon = Icons.Rounded.NotificationsOff,
+            title = "No hidden alerts yet",
+            subtitle = "Turn on 'Hide Notifications' in Phantom Control to catch alerts from hidden, locked, or guest-shielded apps.",
+        )
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Latest ${alerts.size} of 50 max",
+                style = MaterialTheme.typography.labelMedium,
+                color = PhantomTextMuted,
+            )
+            TextButton(
+                onClick = onClearAll,
+                modifier = Modifier.testTag("clear_vault_alerts_btn"),
+            ) {
+                Text("Clear All", color = PhantomCrimson)
+            }
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("vault_alerts_list"),
+        ) {
+            items(items = alerts, key = { it.id }) { alert ->
+                val timestamp = remember(alert.timestampMillis) {
+                    SimpleDateFormat("MMM d • HH:mm", Locale.getDefault())
+                        .format(Date(alert.timestampMillis))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(PhantomSurface)
+                        .border(1.dp, PhantomBorder, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = alert.appName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PhantomCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = timestamp,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PhantomTextMuted,
+                        )
+                    }
+                    if (alert.title.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = alert.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = PhantomTextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (alert.text.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = alert.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PhantomTextSecondary,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecretNotesList(
+    notes: List<VaultNote>,
+    emptyTitle: String,
+    emptySubtitle: String,
+    markClipboardSensitive: Boolean,
+    onNoteClick: (VaultNote) -> Unit,
+    onCopyMessage: (String) -> Unit,
+    onDeleteNote: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    if (notes.isEmpty()) {
+        EmptyVaultPlaceholder(
+            icon = Icons.Rounded.Description,
+            title = emptyTitle,
+            subtitle = emptySubtitle,
+        )
+    } else {
+        LazyColumn(
+            contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("vault_notes_list"),
+        ) {
+            items(items = notes, key = { it.id }) { note ->
+                val timestamp = remember(note.updatedAtMillis) {
+                    SimpleDateFormat("MMM d • HH:mm", Locale.getDefault())
+                        .format(Date(note.updatedAtMillis))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(PhantomSurface)
+                        .border(1.dp, PhantomBorder, RoundedCornerShape(16.dp))
+                        .clickable { onNoteClick(note) }
+                        .padding(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = note.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PhantomTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = timestamp,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PhantomTextMuted,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                val clip = ClipData.newPlainText("Note", note.content)
+                                if (markClipboardSensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    clip.description.extras = PersistableBundle().apply {
+                                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                                    }
+                                }
+                                cm?.setPrimaryClip(clip)
+                                onCopyMessage("Copied to clipboard")
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy note",
+                                tint = PhantomCyan,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(onClick = { onDeleteNote(note.id) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Delete note",
+                                tint = PhantomCrimson,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    if (note.content.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = note.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PhantomTextSecondary,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyVaultPlaceholder(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = PhantomTextMuted,
+                modifier = Modifier.size(44.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = PhantomTextPrimary,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = PhantomTextSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteEditorDialog(
+    dialogTitle: String,
+    initialTitle: String,
+    initialContent: String,
+    onDismiss: () -> Unit,
+    onSave: (title: String, content: String) -> Unit,
+) {
+    var title by remember { mutableStateOf(initialTitle) }
+    var content by remember { mutableStateOf(initialContent) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PhantomSurface,
+        title = { Text(dialogTitle, color = PhantomTextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PhantomCyan,
+                        unfocusedBorderColor = PhantomBorder,
+                        focusedTextColor = PhantomTextPrimary,
+                        unfocusedTextColor = PhantomTextPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("note_title_input"),
+                )
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text("Content") },
+                    minLines = 5,
+                    maxLines = 10,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PhantomCyan,
+                        unfocusedBorderColor = PhantomBorder,
+                        focusedTextColor = PhantomTextPrimary,
+                        unfocusedTextColor = PhantomTextPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("note_content_input"),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = PhantomTextSecondary) }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title, content) },
+                enabled = title.isNotBlank() || content.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PhantomCyan,
+                    contentColor = PhantomBg,
+                ),
+                modifier = Modifier.testTag("note_save_btn"),
+            ) {
+                Text("Save")
+            }
+        },
+    )
+}

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">PhantomLauncher</string>
+    <string name="accessibility_service_label">PhantomLauncher App Lock</string>
+    <string name="accessibility_service_description">Lets PhantomLauncher lock selected apps, block tampering, and lock the screen on shake or flip.</string>
+    <string name="notification_service_label">PhantomLauncher Hide Alerts</string>
+    <string name="default_search_hint">Search apps or do math…</string>
+    <string name="control_center_title">Phantom Control</string>
+    <string name="guest_shield_title">Guest Shield</string>
+    <string name="fake_crash_suffix">keeps stopping</string>
+    <string name="fake_crash_app_info">App info</string>
+    <string name="fake_crash_close_app">Close app</string>
+</resources>

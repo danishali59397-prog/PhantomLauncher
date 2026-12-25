@@ -1,0 +1,6 @@
+{
+  "name": "PhantomLauncher",
+  "description": "Ultra-lightweight AMOLED privacy launcher with hidden dual-PIN vault, system-wide app locker with fake crash disguise, panic shake-to-lock, intruder selfie trap, and one-tap guest shield.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

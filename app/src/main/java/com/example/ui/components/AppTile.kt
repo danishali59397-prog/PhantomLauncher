@@ -1,0 +1,197 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.AppEntry
+import com.example.data.DisguiseIcon
+import com.example.data.IconCacheManager
+import com.example.data.IconShapeOption
+import com.example.data.IconStyleOption
+import com.example.ui.theme.LocalPhantomPalette
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppTile(
+    entry: AppEntry,
+    iconCache: IconCacheManager,
+    onLaunch: (String) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    showLabel: Boolean = true,
+    iconSize: Dp = 52.dp,
+    iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
+    iconStyle: IconStyleOption = IconStyleOption.ORIGINAL,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPhantomPalette.current
+    val haptics = LocalHapticFeedback.current
+    val disguise = remember(entry.disguiseIconKey) { DisguiseIcon.fromKey(entry.disguiseIconKey) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = { onLaunch(entry.packageName) },
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress(entry)
+                },
+            )
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .testTag("app_tile_${entry.packageName}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (disguise != null) {
+            DisguiseIconBadge(disguise = disguise, size = iconSize, shapeOption = iconShape)
+        } else {
+            AppCachedIcon(
+                packageName = entry.packageName,
+                customIconPath = entry.customIconPath,
+                label = entry.displayLabel,
+                iconVersion = entry.iconVersion,
+                iconCache = iconCache,
+                size = iconSize,
+                iconShape = iconShape,
+                iconStyle = iconStyle,
+                accentArgb = palette.accentArgb,
+            )
+        }
+
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = entry.displayLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * Pure Stealth Text Mode tile: typography-only Home entry with zero icons.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun StealthTextAppRow(
+    entry: AppEntry,
+    onLaunch: (String) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPhantomPalette.current
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                onClick = { onLaunch(entry.packageName) },
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress(entry)
+                },
+            )
+            .padding(horizontal = 10.dp, vertical = 12.dp)
+            .testTag("stealth_text_tile_${entry.packageName}"),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = entry.displayLabel,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light),
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun AppCachedIcon(
+    packageName: String,
+    customIconPath: String?,
+    label: String,
+    iconVersion: Int,
+    iconCache: IconCacheManager,
+    size: Dp = 52.dp,
+    iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
+    iconStyle: IconStyleOption = IconStyleOption.ORIGINAL,
+    accentArgb: Int = LocalPhantomPalette.current.accentArgb,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPhantomPalette.current
+    var bitmap by remember(packageName, customIconPath, iconVersion, iconStyle, accentArgb) {
+        mutableStateOf<ImageBitmap?>(
+            iconCache.getCachedFromMemory(packageName, customIconPath, iconStyle, accentArgb),
+        )
+    }
+
+    LaunchedEffect(packageName, customIconPath, iconVersion, iconStyle, accentArgb) {
+        if (bitmap == null) {
+            bitmap = iconCache.loadIcon(packageName, customIconPath, iconStyle, accentArgb)
+        }
+    }
+
+    val shape = remember(iconShape, size) { iconClipShape(iconShape, size) }
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(
+            bitmap = loaded,
+            contentDescription = label,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(shape),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(palette.surfaceElevated)
+                .border(1.dp, palette.border, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.accent,
+            )
+        }
+    }
+}

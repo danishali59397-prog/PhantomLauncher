@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Phantom Shield metallic rim -->
+    <path
+        android:fillColor="#2A3A4F"
+        android:pathData="M54,20 L81,31 L77,64 L54,87 L31,64 L27,31 Z" />
+    <!-- Inner dark obsidian shield body -->
+    <path
+        android:fillColor="#0B111A"
+        android:pathData="M54,23.5 L77.5,33 L74,62 L54,82.5 L34,62 L30.5,33 Z" />
+    <!-- Left silver-ice prism facet -->
+    <path
+        android:fillColor="#D8E6F5"
+        android:pathData="M54,28 L37,46 L54,53 Z" />
+    <!-- Right electric-cyan prism facet -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M54,28 L71,46 L54,53 Z" />
+    <!-- Lower left dark-steel bevel facet -->
+    <path
+        android:fillColor="#6D87A3"
+        android:pathData="M37,46 L54,53 L54,75 Z" />
+    <!-- Lower right deep-cyan bevel facet -->
+    <path
+        android:fillColor="#0891B2"
+        android:pathData="M71,46 L54,53 L54,75 Z" />
+    <!-- Razor-thin center specular ridge -->
+    <path
+        android:fillColor="#F0FBFF"
+        android:pathData="M54,28 L55.4,53 L54,75 L52.6,53 Z" />
+</vector>
