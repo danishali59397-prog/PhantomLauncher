@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.AppEntry
 import com.example.data.CommandResult
 import com.example.data.IconCacheManager
@@ -207,7 +208,7 @@ fun AppDrawerScreen(
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(columns),
-                    contentPadding = PaddingValues(start = 12.dp, end = 34.dp, top = 6.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 24.dp, top = 6.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
@@ -287,17 +288,17 @@ fun AppDrawerScreen(
                 }
             }
 
-            // Right-edge A–Z Fast Scroll Bar
+            // Compact, sleek right-edge A–Z Fast Scroll Bar
             if (alphabet.size > 1 && query.isEmpty()) {
                 var trackHeightPx by remember { mutableStateOf(1) }
                 Column(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .fillMaxHeight(0.86f)
-                        .width(26.dp)
+                        .width(16.dp)
                         .padding(end = 2.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(PhantomSurface.copy(alpha = 0.65f))
+                        .background(palette.surface.copy(alpha = 0.70f))
+                        .border(0.75.dp, palette.borderSubtle.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
                         .onSizeChanged { trackHeightPx = it.height.coerceAtLeast(1) }
                         .pointerInput(alphabet, letterIndexMap) {
                             detectVerticalDragGestures(
@@ -317,16 +318,17 @@ fun AppDrawerScreen(
                                 },
                             )
                         }
-                        .padding(vertical = 6.dp)
+                        .padding(vertical = 5.dp)
                         .testTag("fast_scroll_bar"),
-                    verticalArrangement = Arrangement.SpaceEvenly,
+                    verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     alphabet.forEach { letter ->
                         Text(
                             text = letter,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (activeLetter == letter) PhantomCyan else PhantomTextMuted,
+                            fontSize = 8.5.sp,
+                            lineHeight = 10.sp,
+                            color = if (activeLetter == letter) palette.accent else palette.textMuted,
                         )
                     }
                 }
@@ -336,16 +338,16 @@ fun AppDrawerScreen(
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(72.dp)
+                        .size(64.dp)
                         .clip(CircleShape)
-                        .background(PhantomSurface.copy(alpha = 0.96f))
-                        .border(1.5.dp, PhantomCyan, CircleShape),
+                        .background(palette.surface.copy(alpha = 0.95f))
+                        .border(1.5.dp, palette.accent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = letter,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = PhantomCyan,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = palette.accent,
                     )
                 }
             }

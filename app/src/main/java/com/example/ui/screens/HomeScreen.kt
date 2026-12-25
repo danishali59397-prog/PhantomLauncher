@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,12 +68,11 @@ import kotlin.math.abs
  * Minimalist AMOLED Home screen over live system wallpaper.
  * Gestures (never interfering with app icon taps/long-presses):
  *  - Swipe UP    -> App Drawer
- *  - Swipe DOWN  -> Phantom Control Center
  *  - Swipe LEFT  -> User-configured action (or None)
  *  - Swipe RIGHT -> User-configured action (or None)
- *  - Two-finger Pinch-Out -> Hidden Vault PIN gate
  *  - Double-tap empty space -> Lock screen (if enabled)
- *  - Type secret code in Search Bar -> Hidden Vault PIN gate
+ *  - Long-press Home Clock  -> Phantom Control Center (also via PhantomLauncher icon in Drawer)
+ *  - Type secret code in Search Bar -> Hidden Vault PIN gate (Search Bar ONLY)
  */
 @Composable
 fun HomeScreen(
@@ -132,9 +130,9 @@ fun HomeScreen(
                     ),
                 ),
             )
-            // Unified gesture detector for pinch-out, 4-way swipe, and double-tap empty space
+            // Fast single-finger gesture detector: swipe UP (Drawer), LEFT/RIGHT (shortcuts), double-tap lock
             .pointerInput(Unit) {
-                val swipeThresholdPx = 110f
+                val swipeThresholdPx = 95f
                 val tapSlopPx = 28f
                 var lastEmptyTapMs = 0L
 
@@ -143,44 +141,40 @@ fun HomeScreen(
                     var totalDragY = 0f
                     var totalDragX = 0f
                     var maxPointers = 1
-                    var accumulatedZoom = 1f
-                    var vaultTriggered = false
                     var anyConsumedByChild = down.isConsumed
                     var lastY = down.position.y
                     var lastX = down.position.x
 
                     do {
                         val event = awaitPointerEvent()
-                        val pressed = event.changes.filter { it.pressed }
-                        if (event.changes.any { it.isConsumed }) anyConsumedByChild = true
-                        if (pressed.size > maxPointers) maxPointers = pressed.size
-
-                        if (pressed.size >= 2) {
-                            val zoom = event.calculateZoom()
-                            if (zoom > 0f && !zoom.isNaN()) {
-                                accumulatedZoom *= zoom
-                            }
-                            if (accumulatedZoom > 1.28f && !vaultTriggered) {
-                                vaultTriggered = true
-                                onSecretCodeEntered()
-                            }
-                        } else if (pressed.size == 1 && maxPointers == 1) {
-                            val current = pressed.first()
-                            totalDragY += current.position.y - lastY
-                            totalDragX += current.position.x - lastX
-                            lastY = current.position.y
-                            lastX = current.position.x
+                        val pressed = event.changes
+                        var activeCount = 0
+                        for (i in pressed.indices) {
+                            val ch = pressed[i]
+                            if (ch.isConsumed) anyConsumedByChild = true
+                            if (ch.pressed) activeCount++
                         }
-                    } while (pressed.isNotEmpty())
+                        if (activeCount > maxPointers) maxPointers = activeCount
 
-                    if (vaultTriggered || maxPointers != 1) return@awaitEachGesture
+                        if (activeCount == 1 && maxPointers == 1) {
+                            val current = pressed.firstOrNull { it.pressed }
+                            if (current != null) {
+                                totalDragY += current.position.y - lastY
+                                totalDragX += current.position.x - lastX
+                                lastY = current.position.y
+                                lastX = current.position.x
+                            }
+                        }
+                    } while (activeCount > 0)
+
+                    if (maxPointers != 1) return@awaitEachGesture
 
                     val absX = abs(totalDragX)
                     val absY = abs(totalDragY)
 
                     when {
-                        absY > swipeThresholdPx && absY > absX * 1.2f -> {
-                            if (totalDragY < 0f) onOpenDrawer() else onOpenControlCenter()
+                        totalDragY < -swipeThresholdPx && absY > absX * 1.15f -> {
+                            onOpenDrawer()
                         }
                         absX > swipeThresholdPx && absX > absY * 1.25f -> {
                             if (totalDragX < 0f) onSwipeLeft() else onSwipeRight()
@@ -208,23 +202,7 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Subtle pull-down handle for Control Center
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenControlCenter() }
-                    .padding(top = 6.dp, bottom = 10.dp)
-                    .testTag("control_center_handle"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(palette.textMuted.copy(alpha = 0.50f)),
-                )
-            }
+            Spacer(modifier = Modifier.height(16.dp))
 
             ClockWidget(
                 guestShieldActive = guestShieldActive,

@@ -20,9 +20,9 @@ object SimpleGuides {
         title = "Hidden Vault",
         whatItDoes = "A secret room where your hidden apps, private notes, and hidden alerts stay invisible from everyone else.",
         steps = listOf(
-            "Type your secret code (default #786#) in the Search Bar, OR pinch out with 2 fingers on the Home screen.",
-            "Enter your Real PIN or touch your fingerprint to open the vault.",
-            "Long-press any app on Home or Drawer and tap 'Hide App' to move it inside.",
+            "Type your secret code (default #786#) into the Search Bar to open the vault.",
+            "Enter your Real PIN or touch your fingerprint to unlock.",
+            "Manage hidden apps and disguises privately inside Phantom Control.",
         ),
     )
 
@@ -32,7 +32,7 @@ object SimpleGuides {
         whatItDoes = "A second fake PIN that opens a harmless vault with basic tools and normal notes if someone forces you to unlock.",
         steps = listOf(
             "Set a Decoy PIN that is different from your Real PIN.",
-            "Open the secret vault normally using #786# or 2-finger pinch out.",
+            "Open the secret vault by typing your secret code in the Search Bar.",
             "Type the Decoy PIN to show only safe apps and everyday decoy notes.",
         ),
     )
@@ -151,7 +151,7 @@ object SimpleGuides {
         title = "Secret Notes",
         whatItDoes = "A locked notepad inside your Hidden Vault saved with strong encryption on your phone.",
         steps = listOf(
-            "Open Hidden Vault using your secret code (#786#) or 2-finger pinch out.",
+            "Open Hidden Vault by typing your secret code (default #786#) in the Search Bar.",
             "Tap the 'Secret Notes' tab and press '+' to write a private note.",
             "Using the Decoy PIN shows separate harmless everyday notes instead.",
         ),

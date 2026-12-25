@@ -13,15 +13,26 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +57,7 @@ import com.example.ui.screens.DecoyVaultScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.RealVaultScreen
 import com.example.ui.screens.SecurityLogScreen
+import com.example.ui.theme.LocalPhantomPalette
 import com.example.ui.theme.PhantomLauncherTheme
 
 class MainActivity : FragmentActivity() {
@@ -127,8 +140,25 @@ class MainActivity : FragmentActivity() {
                         AnimatedContent(
                             targetState = state.currentScreen,
                             transitionSpec = {
-                                fadeIn(animationSpec = tween(160)) togetherWith
-                                    fadeOut(animationSpec = tween(120))
+                                val enteringDrawer = targetState == OverlayScreen.DRAWER
+                                val leavingDrawer = initialState == OverlayScreen.DRAWER && targetState == OverlayScreen.HOME
+                                when {
+                                    enteringDrawer -> (
+                                        slideInVertically(
+                                            animationSpec = tween(165, easing = FastOutSlowInEasing),
+                                            initialOffsetY = { it / 7 },
+                                        ) + fadeIn(animationSpec = tween(140))
+                                        ) togetherWith fadeOut(animationSpec = tween(90))
+                                    leavingDrawer -> fadeIn(animationSpec = tween(120)) togetherWith (
+                                        slideOutVertically(
+                                            animationSpec = tween(150, easing = FastOutSlowInEasing),
+                                            targetOffsetY = { it / 7 },
+                                        ) + fadeOut(animationSpec = tween(110))
+                                        )
+                                    else -> fadeIn(
+                                        animationSpec = tween(145, easing = FastOutSlowInEasing),
+                                    ) togetherWith fadeOut(animationSpec = tween(100))
+                                }
                             },
                             label = "phantom_screen_transition",
                         ) { screen ->
@@ -278,6 +308,25 @@ class MainActivity : FragmentActivity() {
                                         onSetClipboardClearTimer = viewModel::setClipboardClearTimer,
                                         onWipeClipboardNow = viewModel::wipeClipboardNow,
                                         onSetSmartCommandBarEnabled = viewModel::setSmartCommandBarEnabled,
+                                        onToggleHiddenApp = viewModel::toggleHideApp,
+                                        onToggleGuestShieldApp = viewModel::toggleGuestShieldTag,
+                                        onSaveDisguise = { entry, name, disguise, keepPhoto ->
+                                            viewModel.saveCustomNameAndDisguise(
+                                                packageName = entry.packageName,
+                                                newName = name,
+                                                disguiseIcon = disguise,
+                                                existingCustomPath = entry.customIconPath,
+                                                keepCustomPhoto = keepPhoto,
+                                            )
+                                        },
+                                        onPickGalleryIcon = { entry, pendingName ->
+                                            pendingGalleryPackage = entry.packageName
+                                            pendingGalleryName = pendingName
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                            )
+                                        },
+                                        onResetDisguise = viewModel::resetAppDisguise,
                                     )
                                 }
 
@@ -406,39 +455,62 @@ class MainActivity : FragmentActivity() {
                             }
                         }
 
-                        // Long-press App Context Menu Bottom Sheet
+                        // Clean, safe long-press App Menu (no stealth controls exposed)
                         state.selectedApp?.let { appEntry ->
                             AppContextBottomSheet(
                                 appEntry = appEntry,
                                 iconCache = viewModel.iconCache,
+                                showOpenAsBubble = appEntry.packageName != this@MainActivity.packageName,
                                 onDismiss = { viewModel.selectAppForContextMenu(null) },
-                                onToggleHide = viewModel::toggleHideApp,
-                                onToggleLock = viewModel::toggleLockApp,
-                                onToggleGuestShield = viewModel::toggleGuestShieldTag,
                                 onToggleFavorite = viewModel::toggleHomeFavorite,
-                                onToggleDock = viewModel::toggleDock,
                                 onMoveFavorite = viewModel::moveFavorite,
-                                onMoveDock = viewModel::moveDock,
+                                onOpenAsBubble = viewModel::openAppAsBubble,
                                 onOpenAppInfo = viewModel::openAppInfo,
-                                onUninstall = viewModel::requestUninstall,
-                                onSaveDisguise = { name, disguise, keepPhoto ->
-                                    viewModel.saveCustomNameAndDisguise(
-                                        packageName = appEntry.packageName,
-                                        newName = name,
-                                        disguiseIcon = disguise,
-                                        existingCustomPath = appEntry.customIconPath,
-                                        keepCustomPhoto = keepPhoto,
+                                onShareApk = viewModel::shareAppApk,
+                            )
+                        }
+
+                        // Gentle 1-tap permission guide when Floating Bubble needs overlay access
+                        state.pendingBubblePermissionApp?.let { pendingApp ->
+                            val palette = LocalPhantomPalette.current
+                            AlertDialog(
+                                onDismissRequest = viewModel::dismissBubblePermissionDialog,
+                                containerColor = palette.surface,
+                                titleContentColor = palette.textPrimary,
+                                textContentColor = palette.textSecondary,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.BubbleChart,
+                                        contentDescription = null,
+                                        tint = palette.accent,
                                     )
                                 },
-                                onPickGalleryIcon = { pendingName ->
-                                    pendingGalleryPackage = appEntry.packageName
-                                    pendingGalleryName = pendingName
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                title = { Text("Allow Floating Bubbles") },
+                                text = {
+                                    Text(
+                                        "To float ${pendingApp.displayLabel} on the edge of your screen, " +
+                                            "please turn on \"Display over other apps\" for PhantomLauncher.",
                                     )
                                 },
-                                onResetDisguise = {
-                                    viewModel.resetAppDisguise(appEntry.packageName)
+                                confirmButton = {
+                                    Button(
+                                        onClick = viewModel::confirmEnableBubbleOverlay,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = palette.accent,
+                                            contentColor = palette.bg,
+                                        ),
+                                        modifier = Modifier.testTag("bubble_permission_enable_button"),
+                                    ) {
+                                        Text("Enable")
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(
+                                        onClick = viewModel::dismissBubblePermissionDialog,
+                                        modifier = Modifier.testTag("bubble_permission_cancel_button"),
+                                    ) {
+                                        Text("Not now", color = palette.textSecondary)
+                                    }
                                 },
                             )
                         }

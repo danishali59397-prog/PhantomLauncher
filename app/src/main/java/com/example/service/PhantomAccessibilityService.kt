@@ -370,7 +370,10 @@ class PhantomAccessibilityService : AccessibilityService() {
         runCatching { unregisterReceiver(screenReceiver) }
         if (::panicDetector.isInitialized) panicDetector.stop()
         if (::edgePanelManager.isInitialized) mainHandler.post { edgePanelManager.removeAll() }
-        mainHandler.post { PrivacyBlindOverlayManager.dismiss() }
+        mainHandler.post {
+            PrivacyBlindOverlayManager.dismiss()
+            FloatingBubbleOverlayManager.dismiss()
+        }
         if (::overlayManager.isInitialized) mainHandler.post { overlayManager.dismiss() }
         serviceScope.cancel()
     }

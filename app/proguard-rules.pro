@@ -11,6 +11,7 @@
 -keep public class com.example.service.PackageChangeReceiver
 -keep public class com.example.service.EdgePanelManager
 -keep public class com.example.service.PrivacyBlindOverlayManager
+-keep public class com.example.service.FloatingBubbleOverlayManager
 -keep public class androidx.core.content.FileProvider
 -keep class org.json.** { *; }
 

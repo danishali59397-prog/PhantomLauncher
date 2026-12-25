@@ -124,4 +124,77 @@ class AppRepository(
             true
         }.getOrDefault(false)
     }
+
+    /**
+     * Copies the target app's publicSourceDir APK into cacheDir/shared_apks/ on Dispatchers.IO,
+     * cleans old temporary APKs, and opens Android's share sheet via FileProvider.
+     */
+    suspend fun shareAppApk(packageName: String, displayLabel: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getApplicationInfo(packageName, 0)
+                }
+                val sourcePath = appInfo.publicSourceDir
+                    ?: error("APK file is not available for this app")
+                val sourceFile = java.io.File(sourcePath)
+                if (!sourceFile.exists() || !sourceFile.canRead()) {
+                    error("Cannot read APK file")
+                }
+
+                val sharedDir = java.io.File(context.cacheDir, "shared_apks").apply {
+                    if (!exists()) mkdirs()
+                }
+                cleanupOldSharedApks(sharedDir)
+
+                val safeName = displayLabel
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .trim('_')
+                    .take(40)
+                    .ifBlank { packageName.substringAfterLast('.') }
+                val destFile = java.io.File(sharedDir, "$safeName.apk")
+
+                sourceFile.inputStream().buffered(64 * 1024).use { input ->
+                    destFile.outputStream().buffered(64 * 1024).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+
+                val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    destFile,
+                )
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/vnd.android.package-archive"
+                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                    putExtra(Intent.EXTRA_SUBJECT, "$displayLabel.apk")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(sendIntent, "Share $displayLabel APK").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(chooser)
+            }
+        }
+
+    private fun cleanupOldSharedApks(sharedDir: java.io.File) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            val files = sharedDir.listFiles()?.filter { it.extension.equals("apk", true) }
+                ?.sortedByDescending { it.lastModified() }
+                ?: return
+            files.forEachIndexed { idx, file ->
+                val isStale = (now - file.lastModified()) > 15 * 60 * 1000L
+                if (idx >= 2 || isStale) {
+                    file.delete()
+                }
+            }
+        }
+    }
 }

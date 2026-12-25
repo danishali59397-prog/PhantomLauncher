@@ -89,6 +89,7 @@ import com.example.data.AppEntry
 import com.example.data.AppUpdater
 import com.example.data.ClipboardClearTimer
 import com.example.data.ClockStyleOption
+import com.example.data.DisguiseIcon
 import com.example.data.EdgePanelSide
 import com.example.data.FeatureGuide
 import com.example.data.GestureAction
@@ -200,6 +201,11 @@ fun ControlCenterScreen(
     onSetClipboardClearTimer: (ClipboardClearTimer) -> Unit,
     onWipeClipboardNow: () -> Unit,
     onSetSmartCommandBarEnabled: (Boolean) -> Unit,
+    onToggleHiddenApp: (String) -> Unit,
+    onToggleGuestShieldApp: (String) -> Unit,
+    onSaveDisguise: (AppEntry, String, DisguiseIcon?, Boolean) -> Unit,
+    onPickGalleryIcon: (AppEntry, String) -> Unit,
+    onResetDisguise: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onClose() }
@@ -211,6 +217,7 @@ fun ControlCenterScreen(
     var showDecoyPinDialog by remember { mutableStateOf(false) }
     var showSecretCodeDialog by remember { mutableStateOf(false) }
     var showLockedAppsPicker by remember { mutableStateOf(false) }
+    var showStealthAppsManager by remember { mutableStateOf(false) }
     var showRelockTimerDialog by remember { mutableStateOf(false) }
     var showNotifModeDialog by remember { mutableStateOf(false) }
     var showRepoSlugDialog by remember { mutableStateOf(false) }
@@ -649,6 +656,16 @@ fun ControlCenterScreen(
                         onClick = { showLockedAppsPicker = true },
                     )
                     HorizontalDivider(color = PhantomBorderSubtle)
+                    ActionSettingRow(
+                        icon = Icons.Rounded.VisibilityOff,
+                        title = "Hidden, Guest & Disguised Apps",
+                        subtitle = "${settings.hiddenCount} hidden • ${settings.guestShieldCount} guest • rename/fake icons",
+                        guide = SimpleGuides.HIDDEN_VAULT,
+                        onShowGuide = { activeGuide = it },
+                        testTag = "manage_stealth_apps_btn",
+                        onClick = { showStealthAppsManager = true },
+                    )
+                    HorizontalDivider(color = PhantomBorderSubtle)
                     ToggleSettingRow(
                         icon = Icons.Rounded.WarningAmber,
                         title = "Fake Crash Lock",
@@ -925,7 +942,7 @@ fun ControlCenterScreen(
                     ActionSettingRow(
                         icon = Icons.Rounded.Security,
                         title = "Secret Search Code",
-                        subtitle = "Type ${settings.secretCode} in Search (or pinch out with 2 fingers)",
+                        subtitle = "Type ${settings.secretCode} in the Search Bar to open Hidden Vault",
                         guide = SimpleGuides.HIDDEN_VAULT,
                         onShowGuide = { activeGuide = it },
                         testTag = "edit_secret_code_btn",
@@ -1182,6 +1199,20 @@ fun ControlCenterScreen(
             apps = allApps,
             onToggleLock = onToggleLockedApp,
             onDismiss = { showLockedAppsPicker = false },
+        )
+    }
+
+    if (showStealthAppsManager) {
+        StealthAppsManagerDialog(
+            apps = allApps,
+            selfPackageName = context.packageName,
+            onToggleHide = onToggleHiddenApp,
+            onToggleLock = onToggleLockedApp,
+            onToggleGuestShield = onToggleGuestShieldApp,
+            onSaveDisguise = onSaveDisguise,
+            onPickGalleryIcon = onPickGalleryIcon,
+            onResetDisguise = onResetDisguise,
+            onDismiss = { showStealthAppsManager = false },
         )
     }
 

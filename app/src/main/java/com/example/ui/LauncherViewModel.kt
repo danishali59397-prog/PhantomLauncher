@@ -37,11 +37,15 @@ import com.example.data.UpdateUiState
 import com.example.data.VaultAuthMode
 import com.example.data.VaultNote
 import com.example.service.FlashlightHelper
+import com.example.service.FloatingBubbleOverlayManager
 import com.example.service.IntruderCameraCapture
 import com.example.service.PermissionHelper
 import com.example.service.PhantomAccessibilityService
 import com.example.service.PrivacyBlindOverlayManager
 import com.example.ui.theme.extractWallpaperAccent
+import com.example.ui.theme.resolveLuxuryPalette
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +54,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -69,6 +74,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var lastLoadedEpoch = 0
     private var lastPerformanceMode: PerformanceMode? = null
     private var lastThemeOption: LuxuryThemeOption? = null
+    private var awaitingOverlayPermissionForBubble: AppEntry? = null
 
     init {
         refreshPermissions()
@@ -202,6 +208,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun onForegroundResume() {
         clipboardGuard.attachForegroundListener()
         refreshPermissions()
+        val pending = awaitingOverlayPermissionForBubble
+        if (pending != null) {
+            awaitingOverlayPermissionForBubble = null
+            if (Settings.canDrawOverlays(getApplication())) {
+                createAndShowBubble(pending)
+            }
+        }
     }
 
     fun onForegroundPause() {
@@ -351,6 +364,99 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun requestUninstall(packageName: String) {
         _uiState.update { it.copy(selectedApp = null) }
         appRepo.requestUninstall(packageName)
+    }
+
+    fun shareAppApk(appEntry: AppEntry) {
+        _uiState.update { it.copy(selectedApp = null) }
+        postStatus("Preparing ${appEntry.displayLabel} APK…")
+        viewModelScope.launch {
+            val result = appRepo.shareAppApk(appEntry.packageName, appEntry.displayLabel)
+            result.onFailure { err ->
+                postStatus(err.message ?: "Unable to share this app")
+            }
+        }
+    }
+
+    fun openAppAsBubble(appEntry: AppEntry) {
+        _uiState.update { it.copy(selectedApp = null) }
+        if (appEntry.packageName == app.packageName) {
+            postStatus("Floating bubbles are for other apps")
+            return
+        }
+        if (!Settings.canDrawOverlays(getApplication())) {
+            _uiState.update { it.copy(pendingBubblePermissionApp = appEntry) }
+            return
+        }
+        createAndShowBubble(appEntry)
+    }
+
+    fun dismissBubblePermissionDialog() {
+        awaitingOverlayPermissionForBubble = null
+        _uiState.update { it.copy(pendingBubblePermissionApp = null) }
+    }
+
+    fun confirmEnableBubbleOverlay() {
+        val pending = _uiState.value.pendingBubblePermissionApp
+        awaitingOverlayPermissionForBubble = pending
+        _uiState.update { it.copy(pendingBubblePermissionApp = null) }
+        PermissionHelper.openOverlaySettings(getApplication())
+    }
+
+    private fun createAndShowBubble(appEntry: AppEntry) {
+        val snapshot = _uiState.value
+        val accentArgb = resolveLuxuryPalette(
+            snapshot.settings.luxuryTheme,
+            snapshot.wallpaperAccentArgb?.let { Color(it) },
+        ).accent.toArgb()
+        val iconStyle = snapshot.settings.iconStyle
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val iconBitmap = runCatching {
+                iconCache.loadIcon(
+                    packageName = appEntry.packageName,
+                    customIconPath = appEntry.customIconPath,
+                    style = iconStyle,
+                    accentArgb = accentArgb,
+                )?.asAndroidBitmap()
+            }.getOrNull()
+
+            withContext(Dispatchers.Main) {
+                val shown = FloatingBubbleOverlayManager.showBubble(
+                    context = app,
+                    packageName = appEntry.packageName,
+                    label = appEntry.displayLabel,
+                    iconBitmap = iconBitmap,
+                    accentArgb = accentArgb,
+                    onTapLaunch = { targetPkg ->
+                        val ok = FloatingBubbleOverlayManager.launchAppPreferFreeform(app, targetPkg)
+                        if (ok) {
+                            viewModelScope.launch(Dispatchers.IO) {
+                                prefsRepo.recordAppLaunch(targetPkg)
+                            }
+                        } else {
+                            postStatus("Unable to launch app")
+                        }
+                    },
+                )
+                if (!shown) {
+                    postStatus("Allow 'Display over other apps' to use bubbles")
+                    return@withContext
+                }
+                if (FloatingBubbleOverlayManager.isFreeformSupported(app)) {
+                    val launched = FloatingBubbleOverlayManager.launchAppPreferFreeform(app, appEntry.packageName)
+                    if (launched) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            prefsRepo.recordAppLaunch(appEntry.packageName)
+                        }
+                        postStatus("Opened ${appEntry.displayLabel} as a floating bubble")
+                    } else {
+                        postStatus("${appEntry.displayLabel} bubble ready — drag to X to close")
+                    }
+                } else {
+                    postStatus("${appEntry.displayLabel} bubble ready — tap to open, drag to X to close")
+                }
+            }
+        }
     }
 
     // --- v2.0 Blackout Curtain & Invisible Home Gestures ---

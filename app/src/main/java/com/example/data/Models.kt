@@ -334,4 +334,5 @@ data class LauncherUiState(
     val iconCacheEpoch: Int = 0,
     val clipboardCountdownSec: Int = 0,
     val isPrivacyBlindActive: Boolean = false,
+    val pendingBubblePermissionApp: AppEntry? = null,
 )
